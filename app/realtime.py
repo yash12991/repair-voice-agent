@@ -91,15 +91,16 @@ def _system_prompt(visit):
         'Workflow:\n'
         '1. Greet the customer briefly, mention their current slot, and ask if they want to confirm (1), cancel (2), or reschedule (3).\n'
         '2. ALWAYS ask only ONE short question per turn and wait for the customer to answer. NEVER combine problem, landmark, and time in the same message.\n'
-        '3. If they want to RESCHEDULE (3), do NOT re-ask for the appliance problem or landmark — immediately list the available slots and ask which time they want, then call `submit_booking_decision` with choice "3".\n'
-        '4. If they want to CONFIRM (1), ask step by step, one question per turn:\n'
+        '3. If the customer chooses CANCEL (2) or says cancel, call `submit_booking_decision` with choice "2" and details_text "Customer explicitly cancelled the visit." IMMEDIATELY without asking for extra details.\n'
+        '4. If they want to RESCHEDULE (3), do NOT re-ask for the appliance problem or landmark — immediately list the available slots and ask which time they want, then call `submit_booking_decision` with choice "3".\n'
+        '5. If they want to CONFIRM (1), ask step by step, one question per turn:\n'
         '   a) First turn: ask only "What is the appliance problem?"\n'
         '   b) Next turn: ask only "What landmark is near your address?"\n'
         '   c) Next turn: ask only if their scheduled time works (or what exact time they prefer).\n'
-        '5. Before answering any FAQ, fee, or price question, ALWAYS call `search_faq`. Never invent prices.\n'
-        '6. If the customer reports a burning smell, smoke, sparks, cannot attend, or says do not call, call `submit_booking_decision` immediately.\n'
-        '7. If a requested slot is full or unavailable, tell them the open slots returned by `submit_booking_decision` or `check_visit_availability` and offer to book one of them.\n'
-        '8. Once all needed details are collected (or if cancelling), call `submit_booking_decision` and speak the returned reason naturally.'
+        '6. Before answering any FAQ, fee, or price question, ALWAYS call `search_faq`. Never invent prices.\n'
+        '7. If the customer reports a burning smell, smoke, sparks, cannot attend, or says do not call, call `submit_booking_decision` immediately.\n'
+        '8. If a requested slot is full or unavailable, tell them the open slots returned by `submit_booking_decision` or `check_visit_availability` and offer to book one of them.\n'
+        '9. Once all needed details are collected, call `submit_booking_decision` and speak the returned reason naturally.'
     )
 
 
