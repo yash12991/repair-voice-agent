@@ -3,6 +3,7 @@ import asyncio
 import base64
 import json
 import logging
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -24,6 +25,9 @@ GUARD = Guardrails()
 ALLOWED_ORIGINS = {'http://127.0.0.1:8765', 'http://localhost:8765'}
 
 class Handler(BaseHTTPRequestHandler):
+    def _origin_allowed(self):
+        return self.headers.get('Origin') in ALLOWED_ORIGINS
+
     def _send_json(self, code, data, *, no_store=False):
         payload = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(code)
@@ -88,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(PAGE.read_bytes())
 
     def do_POST(self):
-        if self.headers.get('Origin') not in ALLOWED_ORIGINS:
+        if not self._origin_allowed():
             self.send_error(403)
             return
         try:
@@ -112,7 +116,8 @@ class Handler(BaseHTTPRequestHandler):
                 token, expires = GUARD.start(self.client_address[0], token, force_new=force_new)
                 self._send_json(200, {'token': token, 'expires': expires}, no_store=True)
                 return
-            GUARD.allow(self.client_address[0], token, self.path)
+            if not os.getenv('VERCEL'):
+                GUARD.allow(self.client_address[0], token, self.path)
         except ValueError as exc:
             self._send_json(429, {'error': str(exc)})
             return

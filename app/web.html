@@ -610,10 +610,21 @@ async function startLiveCall(){
  ws.onerror=()=>{endLiveCall('Could not connect to live voice server (port 8766).');};
  ws.onclose=()=>{clearNoAnswer();if(liveWS===ws)endLiveCall();};
 }
+const isLocalHost=['127.0.0.1','localhost'].includes(location.hostname);
 const callBtn=document.querySelector('#restart');
 callBtn.onclick=async()=>{
  if(liveWS){await endLiveCall();return;}
- await startLiveCall();
+ if(isLocalHost){await startLiveCall();return;}
+ speechVersion++;currentAudio.pause();stopWaitingTone();unlockAudio();playConnectBeep();
+ callBtn.disabled=true;statusEl.textContent='Connecting call…';
+ try{
+  const session=await post('/session',JSON.stringify({restart:true}),'application/json');
+  sessionStorage.setItem('voice_call_session',session.token);expiresAt=session.expires*1000;
+  clearInterval(timerHandle);updateTimer();timerHandle=setInterval(updateTimer,1000);
+  statusEl.textContent='';callBtn.textContent='↻ Restart call';
+  await new Promise(r=>setTimeout(r,tones.checked?550:0));
+  await start();
+ }catch(e){stopWaitingTone();statusEl.textContent=e.message}finally{callBtn.disabled=false}
 };
 const origSend=send.onclick;
 send.onclick=()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=message.value.trim();if(!t)return;cancelLiveNoAnswer();beginWaitingTone();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}origSend();};
