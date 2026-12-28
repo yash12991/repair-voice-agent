@@ -52,47 +52,56 @@ def _tts_models():
         return (configured,) + tuple(m for m in DEFAULT_TTS_MODELS if m != configured)
     return DEFAULT_TTS_MODELS
 
+def _api_keys():
+    keys = []
+    for env_name in ('GOOGLE_API_KEY', 'GOOGLE_API_KEY_FALLBACK'):
+        val = (os.getenv(env_name) or '').strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys or [None]
+
 def _gemini_tts(text):
-    client = genai.Client(http_options={'api_version': 'v1beta', 'timeout': int(TTS_TIMEOUT_SECONDS * 1000)})
     last_exc = None
-    for model in _tts_models():
-        try:
-            resp = client.models.generate_content(
-                model=model,
-                contents=text,
-                config=types.GenerateContentConfig(
-                    response_modalities=['AUDIO'],
-                    speech_config=types.SpeechConfig(
-                        voice_config=types.VoiceConfig(
-                            prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name='Kore')
-                        )
+    for api_key in _api_keys():
+        client = genai.Client(api_key=api_key, http_options={'api_version': 'v1beta', 'timeout': int(TTS_TIMEOUT_SECONDS * 1000)})
+        for model in _tts_models():
+            try:
+                resp = client.models.generate_content(
+                    model=model,
+                    contents=text,
+                    config=types.GenerateContentConfig(
+                        response_modalities=['AUDIO'],
+                        speech_config=types.SpeechConfig(
+                            voice_config=types.VoiceConfig(
+                                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name='Kore')
+                            )
+                        ),
                     ),
-                ),
-            )
-            part = resp.candidates[0].content.parts[0]
-            inline = part.inline_data
-            if not inline or not inline.data:
-                raise ValueError('Empty speech output')
-            data = inline.data
-            if data[:4] == b'RIFF':
-                return data
-            mime = (inline.mime_type or '').lower()
-            if 'l16' in mime or 'pcm' in mime:
-                rate = 24000
-                for token in mime.split(';'):
-                    if token.strip().startswith('rate='):
-                        rate = int(token.split('=', 1)[1])
-                return _pcm_to_wav(data, rate=rate)
-            raise ValueError(f'Unexpected speech audio format: {mime}')
-        except Exception as exc:
-            logger.warning('Gemini TTS model %s failed (%s).', model, type(exc).__name__)
-            last_exc = exc
+                )
+                part = resp.candidates[0].content.parts[0]
+                inline = part.inline_data
+                if not inline or not inline.data:
+                    raise ValueError('Empty speech output')
+                data = inline.data
+                if data[:4] == b'RIFF':
+                    return data
+                mime = (inline.mime_type or '').lower()
+                if 'l16' in mime or 'pcm' in mime:
+                    rate = 24000
+                    for token in mime.split(';'):
+                        if token.strip().startswith('rate='):
+                            rate = int(token.split('=', 1)[1])
+                    return _pcm_to_wav(data, rate=rate)
+                raise ValueError(f'Unexpected speech audio format: {mime}')
+            except Exception as exc:
+                logger.warning('Gemini TTS model %s failed (%s).', model, type(exc).__name__)
+                last_exc = exc
     raise last_exc or RuntimeError('All Gemini TTS models failed')
 
 def _gemini_live_tts(text, model=None):
     """Fallback to Gemini Live native audio (separate quota from REST TTS)."""
-    async def _run():
-        client = genai.Client(api_key=os.environ.get('GOOGLE_API_KEY'), http_options={'api_version': 'v1beta'})
+    async def _run(api_key):
+        client = genai.Client(api_key=api_key, http_options={'api_version': 'v1beta'})
         config = {
             'response_modalities': ['AUDIO'],
             'speech_config': {'voice_config': {'prebuilt_voice_config': {'voice_name': 'Kore'}}},
@@ -114,7 +123,14 @@ def _gemini_live_tts(text, model=None):
             raise ValueError('Empty Gemini Live audio output')
         return _pcm_to_wav(pcm, rate=24000)
 
-    return asyncio.run(asyncio.wait_for(_run(), timeout=TTS_TIMEOUT_SECONDS * 2))
+    last_exc = None
+    for api_key in _api_keys():
+        try:
+            return asyncio.run(asyncio.wait_for(_run(api_key), timeout=TTS_TIMEOUT_SECONDS * 2))
+        except Exception as exc:
+            logger.warning('Gemini Live TTS key failed (%s).', type(exc).__name__)
+            last_exc = exc
+    raise last_exc or RuntimeError('All Gemini Live TTS keys failed')
 
 def _local_say_wav(text):
     say = shutil.which('say')
