@@ -89,12 +89,16 @@ def _system_prompt(visit):
         f'Currently available standard slots tomorrow: {avail}. '
         'Workflow:\n'
         '1. Greet the customer briefly, mention their current slot, and ask if they want to confirm (1), cancel (2), or reschedule (3).\n'
-        '2. If they want to RESCHEDULE (3), do NOT re-ask for the appliance problem or landmark — immediately tell them the available slots and ask which time they want, then call `submit_booking_decision` with choice "3".\n'
-        '3. If they want to CONFIRM (1), briefly ask for the appliance problem and nearby landmark if not already provided, and confirm their scheduled time.\n'
-        '4. Before answering any FAQ, fee, or price question, ALWAYS call `search_faq`. Never invent prices.\n'
-        '5. If the customer reports a burning smell, smoke, sparks, cannot attend, or says do not call, call `submit_booking_decision` immediately.\n'
-        '6. If a requested slot is full or unavailable, tell them the open slots returned by `submit_booking_decision` or `check_visit_availability` and offer to book one of them.\n'
-        '7. Once the customer provides enough details (or asks to cancel), call `submit_booking_decision` and speak the returned reason naturally.'
+        '2. ALWAYS ask only ONE short question per turn and wait for the customer to answer. NEVER combine problem, landmark, and time in the same message.\n'
+        '3. If they want to RESCHEDULE (3), do NOT re-ask for the appliance problem or landmark — immediately list the available slots and ask which time they want, then call `submit_booking_decision` with choice "3".\n'
+        '4. If they want to CONFIRM (1), ask step by step, one question per turn:\n'
+        '   a) First turn: ask only "What is the appliance problem?"\n'
+        '   b) Next turn: ask only "What landmark is near your address?"\n'
+        '   c) Next turn: ask only if their scheduled time works (or what exact time they prefer).\n'
+        '5. Before answering any FAQ, fee, or price question, ALWAYS call `search_faq`. Never invent prices.\n'
+        '6. If the customer reports a burning smell, smoke, sparks, cannot attend, or says do not call, call `submit_booking_decision` immediately.\n'
+        '7. If a requested slot is full or unavailable, tell them the open slots returned by `submit_booking_decision` or `check_visit_availability` and offer to book one of them.\n'
+        '8. Once all needed details are collected (or if cancelling), call `submit_booking_decision` and speak the returned reason naturally.'
     )
 
 
@@ -244,21 +248,25 @@ async def _handle_ws(ws):
                             out_buf.clear()
                             await ws.send(json.dumps({'type': 'interrupted'}))
                         if sc.input_transcription and sc.input_transcription.text:
-                            in_buf.append(sc.input_transcription.text)
+                            chunk = sc.input_transcription.text
+                            in_buf.append(chunk)
+                            await ws.send(json.dumps({'type': 'transcript_delta', 'role': 'customer', 'text': chunk}))
                             if sc.input_transcription.finished:
                                 line = ''.join(in_buf).strip()
                                 in_buf.clear()
                                 if line:
                                     transcript.append({'speaker': 'customer', 'text': line})
-                                    await ws.send(json.dumps({'type': 'transcript', 'role': 'customer', 'text': line}))
+                                await ws.send(json.dumps({'type': 'transcript_done', 'role': 'customer'}))
                         if sc.output_transcription and sc.output_transcription.text:
-                            out_buf.append(sc.output_transcription.text)
+                            chunk = sc.output_transcription.text
+                            out_buf.append(chunk)
+                            await ws.send(json.dumps({'type': 'transcript_delta', 'role': 'agent', 'text': chunk}))
                             if sc.output_transcription.finished:
                                 line = ''.join(out_buf).strip()
                                 out_buf.clear()
                                 if line:
                                     transcript.append({'speaker': 'agent', 'text': line})
-                                    await ws.send(json.dumps({'type': 'transcript', 'role': 'agent', 'text': line}))
+                                await ws.send(json.dumps({'type': 'transcript_done', 'role': 'agent'}))
                         if sc.model_turn and sc.model_turn.parts:
                             for part in sc.model_turn.parts:
                                 if part.inline_data and part.inline_data.data:
@@ -273,13 +281,13 @@ async def _handle_ws(ws):
                                 in_buf.clear()
                                 if line:
                                     transcript.append({'speaker': 'customer', 'text': line})
-                                    await ws.send(json.dumps({'type': 'transcript', 'role': 'customer', 'text': line}))
+                                await ws.send(json.dumps({'type': 'transcript_done', 'role': 'customer'}))
                             if out_buf:
                                 line = ''.join(out_buf).strip()
                                 out_buf.clear()
                                 if line:
                                     transcript.append({'speaker': 'agent', 'text': line})
-                                    await ws.send(json.dumps({'type': 'transcript', 'role': 'agent', 'text': line}))
+                                await ws.send(json.dumps({'type': 'transcript_done', 'role': 'agent'}))
                             await ws.send(json.dumps({'type': 'turn_complete'}))
                     if not received_any:
                         break

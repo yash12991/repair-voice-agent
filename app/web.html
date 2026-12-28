@@ -448,6 +448,34 @@ async function startLiveCall(){
  const ws=new WebSocket('ws://'+host+':8766');
  liveWS=ws;
  let greeted=false;
+ const streamNodes={agent:null,customer:null};
+ function appendStreamBubble(role,delta){
+  let node=streamNodes[role];
+  if(!node){
+   const el=document.createElement('div');el.className='message '+role;
+   const label=document.createElement('div');label.className='label';label.textContent=role==='agent'?'Visit assistant':'Customer';
+   const body=document.createElement('span');
+   el.append(label,body);chat.append(el);
+   node={el,body,text:''};streamNodes[role]=node;
+  }
+  node.text+=delta;node.body.textContent=node.text;
+  chat.scrollTop=chat.scrollHeight;
+ }
+ function finishStreamBubble(role){
+  const node=streamNodes[role];
+  if(!node)return;
+  if(!greeted&&role==='agent'&&node.text.toLowerCase().includes('confirm')){
+   greeted=true;
+   const wrap=document.createElement('div');wrap.className='slot-chips';
+   [{label:'1 · Confirm',value:'1'},{label:'2 · Cancel',value:'2',kind:'cancel'},{label:'3 · Reschedule',value:'3'}].forEach(c=>{
+    const b=document.createElement('button');b.type='button';
+    b.className='slot-chip'+(c.kind==='cancel'?' cancel':'');
+    b.textContent=c.label;b.onclick=()=>respond(c.value);wrap.append(b);
+   });
+   node.el.append(wrap);chat.scrollTop=chat.scrollHeight;
+  }
+  streamNodes[role]=null;
+ }
  ws.onopen=()=>{
   ws.send(JSON.stringify({type:'start',visit_id:Number(visitSelect.value)}));
  };
@@ -476,6 +504,13 @@ async function startLiveCall(){
    playLivePCM(msg.data,msg.rate||24000);
   }else if(msg.type==='interrupted'){
    stopLiveAudioQueue();
+   streamNodes.agent=null;streamNodes.customer=null;
+  }else if(msg.type==='transcript_delta'){
+   appendStreamBubble(msg.role==='agent'?'agent':'customer',msg.text);
+  }else if(msg.type==='transcript_done'){
+   finishStreamBubble(msg.role==='agent'?'agent':'customer');
+  }else if(msg.type==='turn_complete'){
+   finishStreamBubble('agent');finishStreamBubble('customer');
   }else if(msg.type==='transcript'){
    const showChips=!greeted&&msg.role==='agent'&&msg.text.toLowerCase().includes('confirm');
    if(showChips){
