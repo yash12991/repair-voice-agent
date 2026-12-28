@@ -21,7 +21,7 @@ from app.storage import can_call, get_visit, save_run
 
 logger = logging.getLogger(__name__)
 
-LIVE_AUDIO_MODEL = os.getenv('GEMINI_NATIVE_AUDIO_MODEL', 'gemini-2.5-flash-native-audio-preview-12-2025')
+LIVE_AUDIO_MODEL = os.getenv('GEMINI_NATIVE_AUDIO_MODEL', 'gemini-3.1-flash-live-preview')
 WS_HOST = '127.0.0.1'
 WS_PORT = int(os.getenv('WS_PORT', '8766'))
 ALLOWED_ORIGINS = {'http://127.0.0.1:8765', 'http://localhost:8765'}
