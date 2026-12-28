@@ -6,7 +6,7 @@
 .slot-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.slot-chip{background:#e4efea;color:#24473d;border:1px solid #b9d4c6;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}.slot-chip:hover{background:#d0e5db}.slot-chip.cancel{background:#f7ecec;color:#823535;border-color:#e4c4c4}
 .tour-btn{background:#eff4f1;color:#30564b;border:1px solid #cfe0d7;border-radius:999px;padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer}.tour-btn:hover{background:#e2eee8}
 .tour-backdrop{position:fixed;inset:0;background:rgba(24,38,34,.22);z-index:999;pointer-events:none;opacity:0;transition:opacity .2s ease}.tour-backdrop.open{opacity:1;pointer-events:auto}
-.tour-card{position:fixed;width:min(360px,calc(100vw - 28px));background:#fff;border:1px solid #d9e3dd;border-radius:16px;box-shadow:0 20px 50px rgba(20,38,31,.24);padding:18px 20px;z-index:1001;transition:top .22s ease,left .22s ease,transform .2s ease}
+.tour-card{position:fixed;width:min(360px,calc(100vw - 28px));background:#fff;border:1px solid #d9e3dd;border-radius:16px;box-shadow:0 20px 50px rgba(20,38,31,.24);padding:18px 20px;z-index:1002;opacity:0;pointer-events:none;transition:top .22s ease,left .22s ease,opacity .2s ease}.tour-card.open{opacity:1;pointer-events:auto}
 .tour-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tour-badge{font-size:10px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#30564b;background:#e4efea;padding:4px 9px;border-radius:999px}.tour-skip{background:transparent;color:#6f8079;padding:3px 6px;font-size:11px;font-weight:600}.tour-skip:hover{color:#25312f}
 .tour-progress{height:4px;background:#edf2ee;border-radius:999px;overflow:hidden;margin-bottom:14px}.tour-bar{height:100%;background:linear-gradient(90deg,#30564b,#4d8572);border-radius:999px;transition:width .25s ease}
 .tour-card h3{margin:0 0 6px;font-size:17px;letter-spacing:-.02em;color:#1e2d29}.tour-card p{margin:0;font-size:13px;line-height:1.55;color:#546660}.tour-tag{display:inline-block;margin-top:10px;font-size:10px;font-weight:600;color:#4a665b;background:#f3f7f4;border:1px solid #e1eae4;padding:4px 8px;border-radius:7px}
@@ -640,12 +640,13 @@ const tourSteps=[
 let tourIdx=0,highlighted=null;
 const tourBackdrop=document.createElement('div');
 tourBackdrop.className='tour-backdrop';
-tourBackdrop.setAttribute('role','dialog');
-tourBackdrop.setAttribute('aria-modal','true');
-tourBackdrop.innerHTML='<div class="tour-card"><div class="tour-top"><span class="tour-badge" id="tour-step-label">Step 1 / 10</span><button type="button" class="tour-skip" id="tour-skip">Skip tour</button></div><div class="tour-progress"><div class="tour-bar" id="tour-bar"></div></div><h3 id="tour-title"></h3><p id="tour-body"></p><span class="tour-tag" id="tour-tag"></span><div class="tour-actions"><button type="button" class="secondary" id="tour-prev">← Back</button><div class="group"><button type="button" id="tour-next">Next →</button></div></div></div>';
-document.body.append(tourBackdrop);
-const tourLabel=tourBackdrop.querySelector('#tour-step-label'),tourBar=tourBackdrop.querySelector('#tour-bar'),tourTitle=tourBackdrop.querySelector('#tour-title'),tourBody=tourBackdrop.querySelector('#tour-body'),tourTag=tourBackdrop.querySelector('#tour-tag'),tourPrev=tourBackdrop.querySelector('#tour-prev'),tourNext=tourBackdrop.querySelector('#tour-next');
-const tourCard=tourBackdrop.querySelector('.tour-card');
+const tourCard=document.createElement('div');
+tourCard.className='tour-card';
+tourCard.setAttribute('role','dialog');
+tourCard.setAttribute('aria-modal','true');
+tourCard.innerHTML='<div class="tour-top"><span class="tour-badge" id="tour-step-label">Step 1 / 10</span><button type="button" class="tour-skip" id="tour-skip">Skip tour</button></div><div class="tour-progress"><div class="tour-bar" id="tour-bar"></div></div><h3 id="tour-title"></h3><p id="tour-body"></p><span class="tour-tag" id="tour-tag"></span><div class="tour-actions"><button type="button" class="secondary" id="tour-prev">← Back</button><div class="group"><button type="button" id="tour-next">Next →</button></div></div>';
+document.body.append(tourBackdrop,tourCard);
+const tourLabel=tourCard.querySelector('#tour-step-label'),tourBar=tourCard.querySelector('#tour-bar'),tourTitle=tourCard.querySelector('#tour-title'),tourBody=tourCard.querySelector('#tour-body'),tourTag=tourCard.querySelector('#tour-tag'),tourPrev=tourCard.querySelector('#tour-prev'),tourNext=tourCard.querySelector('#tour-next');
 function positionTourCard(el){
  const pad=14,vw=window.innerWidth,vh=window.innerHeight;
  const cw=tourCard.offsetWidth||340,ch=tourCard.offsetHeight||210;
@@ -687,13 +688,13 @@ function renderTour(){
  }
 }
 window.addEventListener('resize',()=>{if(tourBackdrop.classList.contains('open'))positionTourCard(highlighted);});
-function openTour(fromStart=true){if(fromStart)tourIdx=0;tourBackdrop.classList.add('open');renderTour();}
-function closeTour(){clearTourHighlight();tourBackdrop.classList.remove('open');try{localStorage.setItem(TOUR_KEY,'1');}catch(_){}}
+function openTour(fromStart=true){if(fromStart)tourIdx=0;tourBackdrop.classList.add('open');tourCard.classList.add('open');renderTour();}
+function closeTour(){clearTourHighlight();tourBackdrop.classList.remove('open');tourCard.classList.remove('open');try{localStorage.setItem(TOUR_KEY,'1');}catch(_){}}
 document.querySelector('#tour-open').onclick=()=>openTour(true);
-tourBackdrop.querySelector('#tour-skip').onclick=closeTour;
+tourCard.querySelector('#tour-skip').onclick=closeTour;
 tourPrev.onclick=()=>{if(tourIdx>0){tourIdx--;renderTour();}};
 tourNext.onclick=()=>{if(tourIdx<tourSteps.length-1){tourIdx++;renderTour();}else closeTour();};
-tourBackdrop.addEventListener('click',e=>{if(e.target===tourBackdrop)closeTour();});
+tourBackdrop.addEventListener('click',closeTour);
 document.addEventListener('keydown',e=>{
  if(!tourBackdrop.classList.contains('open'))return;
  if(e.key==='Escape')closeTour();
