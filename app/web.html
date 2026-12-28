@@ -447,7 +447,21 @@ async function startLiveCall(){
  const host=location.hostname||'127.0.0.1';
  const ws=new WebSocket('ws://'+host+':8766');
  liveWS=ws;
- let greeted=false,pendingAutoEnd=false,autoEndTimer=null;
+ let greeted=false,pendingAutoEnd=false,autoEndTimer=null,noAnswerTimer=null,hasDecision=false;
+ function clearNoAnswer(){if(noAnswerTimer){clearTimeout(noAnswerTimer);noAnswerTimer=null;}}
+ function scheduleNoAnswer(){
+  clearNoAnswer();
+  if(pendingAutoEnd||hasDecision||liveWS!==ws)return;
+  const remainMs=livePlayCtx?Math.max(0,(livePlayTime-livePlayCtx.currentTime)*1000):0;
+  noAnswerTimer=setTimeout(()=>{
+   if(liveWS===ws&&!pendingAutoEnd&&!hasDecision){
+    bubble('agent','No answer received — recording no_answer and handing off for follow-up.');
+    statusEl.textContent='No answer timeout reached.';
+    try{ws.send(JSON.stringify({type:'no_answer'}));}catch(_){}
+    setTimeout(()=>{if(liveWS===ws)endLiveCall('No answer — saved for human follow-up.');},900);
+   }
+  },remainMs+20000);
+ }
  const streamNodes={agent:null,customer:null};
  function appendStreamBubble(role,delta){
   let node=streamNodes[role];
@@ -504,20 +518,25 @@ async function startLiveCall(){
    playLivePCM(msg.data,msg.rate||24000);
   }else if(msg.type==='interrupted'){
    stopLiveAudioQueue();
+   clearNoAnswer();
    streamNodes.agent=null;streamNodes.customer=null;
    if(autoEndTimer){clearTimeout(autoEndTimer);autoEndTimer=null;}
   }else if(msg.type==='transcript_delta'){
+   if(msg.role==='customer')clearNoAnswer();
    appendStreamBubble(msg.role==='agent'?'agent':'customer',msg.text);
   }else if(msg.type==='transcript_done'){
    finishStreamBubble(msg.role==='agent'?'agent':'customer');
   }else if(msg.type==='turn_complete'){
    finishStreamBubble('agent');finishStreamBubble('customer');
    if(pendingAutoEnd&&liveWS===ws){
+    clearNoAnswer();
     const remainMs=livePlayCtx?Math.max(0,(livePlayTime-livePlayCtx.currentTime)*1000):0;
     if(autoEndTimer)clearTimeout(autoEndTimer);
     autoEndTimer=setTimeout(()=>{
      if(liveWS===ws)endLiveCall('Call complete — booking decision saved.');
     },Math.min(12000,remainMs+650));
+   }else{
+    scheduleNoAnswer();
    }
   }else if(msg.type==='transcript'){
    const showChips=!greeted&&msg.role==='agent'&&msg.text.toLowerCase().includes('confirm');
@@ -537,11 +556,14 @@ async function startLiveCall(){
    output.textContent=JSON.stringify(msg.data,null,2);
    await loadVisits(visitSelect.value);
    if(msg.data&&msg.data.follow_up&&msg.data.available_slots&&msg.data.available_slots.length){
+    hasDecision=false;
     pendingAutoEnd=false;
     if(autoEndTimer){clearTimeout(autoEndTimer);autoEndTimer=null;}
     const chips=msg.data.available_slots.map(s=>({label:fmtSlot(s),value:s}));
     bubble('agent','Available slots tomorrow:',chips);
    }else{
+    hasDecision=true;
+    clearNoAnswer();
     pendingAutoEnd=true;
    }
    statusEl.textContent='Decision saved via LangGraph + PostgreSQL + MongoDB.';
@@ -550,7 +572,7 @@ async function startLiveCall(){
   }
  };
  ws.onerror=()=>{endLiveCall('Could not connect to live voice server (port 8766).');};
- ws.onclose=()=>{if(liveWS===ws)endLiveCall();};
+ ws.onclose=()=>{clearNoAnswer();if(liveWS===ws)endLiveCall();};
 }
 const callBtn=document.querySelector('#restart');
 callBtn.onclick=async()=>{

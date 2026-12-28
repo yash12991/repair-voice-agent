@@ -212,6 +212,16 @@ async def _handle_ws(ws):
                                     turns={'role': 'user', 'parts': [{'text': text}]},
                                     turn_complete=True,
                                 )
+                        elif kind == 'no_answer':
+                            result = await asyncio.to_thread(
+                                _execute_tool,
+                                'submit_booking_decision',
+                                {'choice': 'NO_ANSWER', 'details_text': ''},
+                                visit_id,
+                                transcript,
+                            )
+                            await ws.send(json.dumps({'type': 'decision', 'data': result}))
+                            break
                         elif kind == 'end':
                             break
 
