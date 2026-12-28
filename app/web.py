@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 from dotenv import load_dotenv
 from app.graph import build_graph
-from app.storage import save_run, can_call, list_visits, get_visit
+from app.storage import save_run, can_call, list_visits, get_visit, schedule
 from app.live_voice import transcribe_pcm
 from app.scenarios import CASES, run_case
 from app.guardrails import Guardrails
@@ -67,6 +67,17 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 logger.exception('Failed to load availability')
                 self._send_json(500, {'error': 'Could not load availability.'})
+            return
+        if parsed.path == '/schedule':
+            try:
+                rows = [
+                    {'technician': r[0], 'visit_date': str(r[1]), 'slot': r[2], 'customer': r[3], 'status': r[4]}
+                    for r in schedule()
+                ]
+                self._send_json(200, rows, no_store=True)
+            except Exception:
+                logger.exception('Failed to load schedule')
+                self._send_json(500, {'error': 'Could not load schedule.'})
             return
         if parsed.path != '/':
             self.send_error(404)
