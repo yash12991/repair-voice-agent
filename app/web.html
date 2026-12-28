@@ -127,7 +127,7 @@ async function loadVisits(keepId=null){
   const res=await fetch('/visits',{cache:'no-store'});
   if(!res.ok)return;
   visits=await res.json();
-  const prev=keepId||visitSelect.value||'4';
+  const prev=keepId;
   visitSelect.replaceChildren();
   visits.forEach(v=>{
    const opt=document.createElement('option');
@@ -137,10 +137,10 @@ async function loadVisits(keepId=null){
    opt.textContent=`Booking ${v.id}${slotTxt} (${v.status}${dncTxt})`;
    visitSelect.append(opt);
   });
-  const exists=visits.some(v=>String(v.id)===String(prev));
+  const exists=prev&&visits.some(v=>String(v.id)===String(prev));
   if(exists)visitSelect.value=String(prev);
   else{
-   const firstActive=visits.find(v=>v.status==='booked'&&!v.do_not_call);
+   const firstActive=visits.find(v=>v.status==='booked'&&!v.do_not_call)||visits.find(v=>v.status!=='cancelled'&&!v.do_not_call);
    if(firstActive)visitSelect.value=String(firstActive.id);
   }
   updateVisitSummary();
@@ -171,7 +171,15 @@ async function start(){
   stage='done';statusEl.textContent='Call skipped (Do Not Call).';return;
  }
  if(activeVisit&&activeVisit.status==='cancelled'){
-  await say('This booking is already cancelled with no active slot. Please choose an active booking, or ask a reviewer for help.');
+  const avail=await fetchAvailability(visitSelect.value);
+  if(avail&&avail.available_slot_labels&&avail.available_slot_labels.length){
+   const chips=avail.available_slots.map((s,i)=>({label:avail.available_slot_labels[i],value:s}));
+   stage='followup';choice='3';
+   statusEl.textContent='Booking is cancelled — pick an open slot to rebook.';
+   await say('This booking is cancelled. Would you like to rebook it? Available slots tomorrow are '+avail.available_slot_labels.join(', ')+'.',{chips});
+   return;
+  }
+  await say('This booking is already cancelled and no open slots are available tomorrow. Please choose another booking or contact a reviewer.');
   stage='done';statusEl.textContent='Booking is already cancelled.';return;
  }
  const greeting='Hello! Press 1 to confirm tomorrow’s visit, 2 to cancel, or 3 to reschedule. You can also type or say your choice.';
