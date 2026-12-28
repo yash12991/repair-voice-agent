@@ -177,12 +177,12 @@ async function start(){
   if(avail&&avail.available_slot_labels&&avail.available_slot_labels.length){
    avail.available_slots.forEach((s,i)=>chips.push({label:'Rebook '+avail.available_slot_labels[i],value:s}));
   }
-  const activeOthers=visits.filter(v=>v.status!=='cancelled'&&!v.do_not_call).slice(0,4);
-  activeOthers.forEach(v=>chips.push({label:'Switch: Booking '+v.id+(v.slot_label?' · '+v.slot_label:''),value:'switch:'+v.id}));
+  const activeOthers=visits.filter(v=>v.status!=='cancelled'&&!v.do_not_call).slice(0,2);
+  activeOthers.forEach(v=>chips.push({label:'Switch: Booking '+v.id,value:'switch:'+v.id}));
   if(chips.length){
    stage='followup';choice='3';
-   statusEl.textContent='Booking is cancelled — rebook an open slot or switch to another booking.';
-   await say('This booking is already cancelled. You can rebook an open slot below, or choose another active booking to confirm, cancel, or reschedule.',{chips});
+   statusEl.textContent='Booking is cancelled — rebook an open slot or switch booking.';
+   await say('This booking is already cancelled. Pick an open slot below to rebook it, or switch to an active booking.',{chips});
    return;
   }
   await say('This booking is already cancelled and no open slots are available tomorrow. Please choose another booking or contact a reviewer.');
