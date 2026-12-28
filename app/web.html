@@ -559,6 +559,11 @@ async function startLiveCall(){
   }else if(msg.type==='decision'){
    output.textContent=JSON.stringify(msg.data,null,2);
    await loadVisits(visitSelect.value);
+   const reasonLower=String((msg.data&&msg.data.reason)||'').toLowerCase();
+   const shouldAutoEnd=
+    (msg.data&&msg.data.outcome==='no_answer')||
+    reasonLower.includes('no further calls')||
+    reasonLower.includes('urgent');
    if(msg.data&&msg.data.follow_up){
     hasDecision=false;
     pendingAutoEnd=false;
@@ -567,10 +572,13 @@ async function startLiveCall(){
      const chips=msg.data.available_slots.map(s=>({label:fmtSlot(s),value:s}));
      bubble('agent','Available slots tomorrow:',chips);
     }
-   }else{
+   }else if(shouldAutoEnd){
     hasDecision=true;
     clearNoAnswer();
     pendingAutoEnd=true;
+   }else{
+    hasDecision=false;
+    pendingAutoEnd=false;
    }
    statusEl.textContent='Decision saved via LangGraph + PostgreSQL + MongoDB.';
   }else if(msg.type==='error'){

@@ -101,7 +101,9 @@ def _system_prompt(visit):
         '6. Before answering any FAQ, fee, or price question, ALWAYS call `search_faq`. Never invent prices.\n'
         '7. If the customer reports a burning smell, smoke, sparks, cannot attend, or says do not call, call `submit_booking_decision` immediately.\n'
         '8. If a requested slot is full or unavailable, tell them the open slots returned by `submit_booking_decision` or `check_visit_availability` and offer to book one of them.\n'
-        '9. Once the final booking decision is saved (with `follow_up` false), state the result briefly and say a polite goodbye — do NOT ask "Is there anything else I can help with?" because the call will end automatically.'
+        '9. Once a booking decision is saved for an `urgent` hazard, `do_not_call`, or `no_answer`, state the result and say a polite goodbye because the call will end automatically. '
+        'For `confirm`, `reschedule`, or `cancel`, state the result and ask "Is there anything else I can help you with?" so the customer can ask FAQ or follow-up questions. '
+        'If the customer says goodbye, "no", "nothing else", or "thank you", say a brief goodbye.'
     )
 
 
