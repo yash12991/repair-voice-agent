@@ -175,17 +175,15 @@ async function start(){
   const avail=await fetchAvailability(visitSelect.value);
   const chips=[];
   if(avail&&avail.available_slot_labels&&avail.available_slot_labels.length){
-   avail.available_slots.forEach((s,i)=>chips.push({label:'Rebook '+avail.available_slot_labels[i],value:s}));
+   avail.available_slots.forEach((s,i)=>chips.push({label:'Book '+avail.available_slot_labels[i],value:s}));
   }
-  const activeOthers=visits.filter(v=>v.status!=='cancelled'&&!v.do_not_call).slice(0,2);
-  activeOthers.forEach(v=>chips.push({label:'Switch: Booking '+v.id,value:'switch:'+v.id}));
   if(chips.length){
    stage='followup';choice='3';
-   statusEl.textContent='Booking is cancelled — rebook an open slot or switch booking.';
-   await say('This booking is already cancelled. Pick an open slot below to rebook it, or switch to an active booking.',{chips});
+   statusEl.textContent='Booking is cancelled — pick an open slot to book.';
+   await say('This booking is cancelled. Which available slot would you like to book? Open slots tomorrow are '+avail.available_slot_labels.join(', ')+'.',{chips});
    return;
   }
-  await say('This booking is already cancelled and no open slots are available tomorrow. Please choose another booking or contact a reviewer.');
+  await say('This booking is already cancelled and no open slots are available tomorrow. Please contact a reviewer.');
   stage='done';statusEl.textContent='Booking is already cancelled.';return;
  }
  const greeting='Hello! Press 1 to confirm tomorrow’s visit, 2 to cancel, or 3 to reschedule. You can also type or say your choice.';
@@ -226,17 +224,6 @@ async function finish(){
   }else{
    stage='done';
    statusEl.textContent='Conversation complete.';
-   let nextChips=null;
-   if(x.decision==='cancel'){
-    const others=visits.filter(v=>String(v.id)!==String(visitSelect.value)&&v.status!=='cancelled'&&!v.do_not_call).slice(0,4);
-    if(others.length){
-     nextChips=others.map(v=>({label:'Booking '+v.id+(v.slot_label?' · '+v.slot_label:''),value:'switch:'+v.id}));
-     stage='followup';
-     statusEl.textContent='Cancelled. Pick another booking to manage, or restart call.';
-     await say(spoken+' Would you like to manage or cancel another booking?',{chips:nextChips});
-     return;
-    }
-   }
    await say(spoken);
   }
  }catch(e){
@@ -290,13 +277,6 @@ async function respond(text){
   return;
  }
  if(stage==='followup'){
-  if(text.startsWith('switch:')){
-   const targetId=text.split(':',2)[1];
-   visitSelect.value=targetId;updateVisitSummary();
-   choice='';answers=[];stage='choice';
-   await start();
-   return;
-  }
   if(/cancel|रद्द/.test(low)){choice='2';answers=['Customer chose to cancel during follow-up.'];await say('I’ll record your cancellation.',{awaitEnd:true});await finish();return}
   // Treat follow-up slot pick as a reschedule carrying prior problem & landmark
   choice='3';

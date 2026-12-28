@@ -176,6 +176,23 @@ def save_run(state):
                         cur.execute('INSERT INTO assignments(visit_id,technician_id,visit_date,slot) VALUES (%s,%s,%s,%s)', (state['visit_id'], available[0], day, requested))
                         cur.execute("UPDATE visits SET status='rescheduled' WHERE id=%s", (state['visit_id'],))
                         state['reason'] = f'Your appointment has been rescheduled to {format_slot(requested)} tomorrow.'
+            elif (
+                state['decision'] == 'human_handoff'
+                and state.get('outcome') == 'reschedule'
+                and not details.get('preferred_slot')
+                and not details.get('urgent')
+                and not details.get('do_not_call')
+                and not details.get('cannot_attend')
+                and not state.get('faq_answer')
+            ):
+                free = _free_slots(cur, day, exclude_visit_id=state['visit_id'])
+                state['available_slots'] = free
+                if free:
+                    state['follow_up'] = True
+                    state['reason'] = (
+                        f'I did not catch an exact time. Available slots tomorrow are {format_slots(free)}. '
+                        'Which time would you like to book?'
+                    )
             elif state['decision'] == 'human_handoff' and details.get('cannot_attend') and not details.get('urgent') and not details.get('do_not_call'):
                 free = _free_slots(cur, day, exclude_visit_id=state['visit_id'])
                 state['available_slots'] = free
