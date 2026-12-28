@@ -403,6 +403,7 @@ document.querySelector('#run-all').onclick=async()=>{let n=0;document.querySelec
 // Real-time native-audio WebSocket call (gemini-2.5-flash-native-audio-preview-12-2025)
 let liveWS=null,liveMicStream=null,liveMicCtx=null,liveMicNode=null,livePlayCtx=null,livePlayTime=0,liveSources=[];
 let cancelLiveNoAnswer=()=>{};
+let cancelLiveAutoEnd=()=>{};
 function stopLiveAudioQueue(){
  liveSources.forEach(s=>{try{s.stop()}catch(_){}});
  liveSources=[];
@@ -451,6 +452,7 @@ async function startLiveCall(){
  let greeted=false,pendingAutoEnd=false,autoEndTimer=null,noAnswerTimer=null,hasDecision=false;
  function clearNoAnswer(){if(noAnswerTimer){clearTimeout(noAnswerTimer);noAnswerTimer=null;}}
  cancelLiveNoAnswer=clearNoAnswer;
+ cancelLiveAutoEnd=()=>{pendingAutoEnd=false;if(autoEndTimer){clearTimeout(autoEndTimer);autoEndTimer=null;}};
  function scheduleNoAnswer(){
   clearNoAnswer();
   if(pendingAutoEnd||hasDecision||liveWS!==ws)return;
@@ -587,7 +589,7 @@ const origSend=send.onclick;
 send.onclick=()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=message.value.trim();if(!t)return;cancelLiveNoAnswer();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}origSend();};
 const origRespond=respond;
 respond=async(text)=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=String(text||'').trim();if(!t)return;cancelLiveNoAnswer();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}return origRespond(text);};
-message.addEventListener('input',()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN)cancelLiveNoAnswer();});
+message.addEventListener('input',()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){cancelLiveNoAnswer();cancelLiveAutoEnd();}});
 message.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send.onclick();}};
 
 document.querySelector('#view-schedule').onclick=async()=>{
