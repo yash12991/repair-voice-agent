@@ -1,55 +1,67 @@
-# Repair visit confirmation agent
+# Repair Visit Confirmation Voice AI Agent
 
-A text simulation of a repair-service calling agent. The assignment calls for LangGraph, LangChain, RAG, PostgreSQL, MongoDB and LangSmith; this repository implements the text simulation and optional local spoken output. No phone calls are made.
+A Voice AI agent system for a home appliance repair service (10 mock visits tomorrow, 3 technicians, 4 waiting-list customers). Supports both a **turn-based call simulator** and a **real-time Gemini Live native-audio WebSocket call**, backed by **LangGraph**, **LangChain**, **RAG**, **PostgreSQL**, **MongoDB**, and **LangSmith**.
 
-## Project plan
+> Mock data only. No real phone calls are placed.
 
-1. Implement the calling, detail and decision nodes and their conditional routing.
-2. Store bookings and scheduling in PostgreSQL; enforce unique active technician slots.
-3. Store transcripts, extraction and decision logs in MongoDB.
-4. Add FAQ retrieval, human handoff, LangSmith tracing and the eight scenarios.
-5. Document setup and record the required demo.
+## Submission Deliverables
 
-See [the workflow and data design](docs/design.md) for the initial decisions. Setup and run instructions will be added alongside the implementation.
+- **Workflow & flow diagram:** [docs/design.md](docs/design.md)
+- **One-page integration design:** [docs/integration.md](docs/integration.md)
+- **8 test case results:** [docs/test-results.md](docs/test-results.md)
+- **10 Hindi/English fine-tuning JSONL samples:** [data/training_examples.jsonl](data/training_examples.jsonl)
+- **SQL schema & demo queries:** [sql/schema.sql](sql/schema.sql), [sql/seed.sql](sql/seed.sql), [sql/demo_queries.sql](sql/demo_queries.sql)
+- **Mock FAQ / price list (RAG source):** [data/faq.md](data/faq.md)
 
-## Current prototype and setup
+## Why Each Database Is Used
 
-Implemented: graph skeleton, structured extraction prompt, deterministic call/decision policies, PostgreSQL schema and seed data, cancellation and FIFO waiting-list assignment, MongoDB run logging, and basic unit tests. The eight mock scenarios were run using Gemini, PostgreSQL, MongoDB and LangSmith; see docs/test-results.md. Shareable trace links and the demo video remain to be completed. The current CLI can pass questions to the FAQ node but does not provide a real human-review interface. Do not treat the prototype as a finished submission.
+| Database | Stored data | Why it belongs here |
+|---|---|---|
+| **PostgreSQL** | `customers`, `technicians`, `visits`, `assignments`, `waiting_list`, `call_responses` | Needs ACID transactions, foreign keys, FIFO locking (`FOR UPDATE SKIP LOCKED`), and partial unique indexes to guarantee **no technician slot can be booked twice**. |
+| **MongoDB** | `agent_runs` (multi-turn `transcript`, `extracted_details` JSON, `faq_answer`, `decision` logs, `handoff_status`) | Schema-flexible documents fit variable-length conversations, extracted JSON payloads, and audit logs linked by `visit_id`. |
 
-With Python 3.11 or later, Docker running, network access and a Gemini API key:
+## Setup & Run
+
+Requires Python 3.11+, Docker, and a Gemini API key (optional: LangSmith API key).
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env and add GOOGLE_API_KEY and optionally LANGSMITH_API_KEY.
+# Edit .env and add GOOGLE_API_KEY (and optionally LANGSMITH_API_KEY).
 docker compose up -d
-python -m app.main
+python -m app.web
+```
+
+Open **http://127.0.0.1:8765**:
+- **● Live voice:** Real-time bidirectional streaming over `ws://127.0.0.1:8766` using `gemini-2.5-flash-native-audio-preview-12-2025` + `AudioWorklet` ([mic-worklet.js](app/mic-worklet.js)), calling the existing **LangGraph + FAQ RAG + PostgreSQL + MongoDB + LangSmith** backend as tools.
+- **Start call (turn-based):** Clickable/typed/mic turn-based simulation with phone connect beep, processing waiting chime, Gemini TTS (`gemini-3.8-flash-tts` → `gemini-2.5-flash-preview-tts` → local `say` fallback), live PostgreSQL booking selector, and clickable open-slot follow-ups.
+- **Assignment test cases (1–8):** Run individually or all together without mutating bookings.
+
+### CLI & Tests
+
+```sh
+python -m app.main                 # text simulation
+python -m app.main --voice         # macOS spoken output
 python -m unittest discover -s tests -v
 ```
 
-The SQL seed creates ten visits for tomorrow, three technicians and four waiting-list entries. Docker's initialization scripts run only on a fresh PostgreSQL volume. The model sends entered text to its provider; use mock data only. LangSmith tracing requires valid credentials. PostgreSQL stores relational operational data and unique slot constraints; MongoDB stores flexible transcripts and decision documents. See `sql/demo_queries.sql` for the required query and `docs/integration.md` for the proposed external integration.
+### Reset Mock Database (optional)
 
-Current limitations: reschedules use fixed slots and retain the original booking if no technician is available; the waiting-list slot is pending customer confirmation. PostgreSQL and MongoDB writes are not atomic across databases. Human handoff is currently a saved status, not an interactive queue. Further testing is needed for concurrency and failure recovery. No real telephony is implemented.
+```sh
+docker compose down -v && docker compose up -d
+```
 
-## Optional spoken output
+## Demo Queries
 
-On macOS, `python -m app.main --voice` speaks prompts, the FAQ answer, and the decision using the system `say` utility. Customer input is still typed, and this is not a telephone call or speech recognition. Omit `--voice` for text-only mode. The workflow still needs functioning database connections and, for extraction, a Gemini key.
+See [sql/demo_queries.sql](sql/demo_queries.sql):
+- **PostgreSQL:** Tomorrow's active schedule grouped by technician and slot.
+- **MongoDB:** `db.agent_runs.find({"decision.type":"human_handoff"})`
 
+## Architecture Notes & Limitations
 
-## Optional microphone input (experimental)
-
-Run `python -m app.main --voice --mic` for local spoken prompts and a push-to-talk customer recording. Gemini Live transcribes the recording and the transcript enters the same graph. The keypad choice remains typed; this is not a phone call. Grant microphone access to your terminal when prompted. Audio is sent to Google; use only mock details and check your account's current Live API availability, quota and pricing. Set `GEMINI_LIVE_MODEL` in `.env` if your account needs a different supported Live model. If recording or transcription fails, the app asks for typed input. Microphone and Live API integration have not yet been tested end-to-end.
-
-## Browser conversation and checks
-
-Start the local interface with `python -m app.web`, then open `http://127.0.0.1:8765/`. Choose a booking and use the conversation on the left; type a reply or use the microphone button to record a turn (up to eight seconds, or tap the microphone again to stop). The speech input is sent to Gemini Live, and the assistant's browser-demo prompts use Gemini text-to-speech. Select **Start call** to hear the opening prompt. Browser autoplay and microphone permissions depend on browser settings. The microphone flow is turn-based; it is not a continuous phone conversation. A synthetic speech recording was transcribed successfully, but actual microphone behavior still requires a user test.
-
-The eight numbered checks on the right can be inspected and run individually or together. They use the graph and model with mock scenarios and do not modify bookings. The full-slot test depends on the current mock schedule actually having all technicians booked at 09:00; if it does not, the result asks for review. The full live scenario results previously recorded with persistence are in `docs/test-results.md`. Do not use real customer data in this local prototype.
-
-## Local demo call limits
-
-Calls have a five-minute server-side lifetime. Within a call the local server permits at most 12 transcription requests, 16 speech requests, and one booking decision, and limits submitted text and audio sizes. Reusing a session in the same browser tab retains its original deadline. New calls and overall request volume are limited per local client. Some obvious instruction-override attempts are routed to human review and customer text is identified as untrusted in prompts.
-
-These are process-local demo safeguards, not a production security or billing boundary: restarting the server clears counters, a request already sent to a provider is not forcibly cancelled at the deadline, and pattern matching cannot detect all prompt injection. Production requires authenticated users, durable shared rate limits, budget controls and provider-side quotas, careful monitoring, and additional evaluation.
+- Local RAG uses lightweight TF-IDF token-overlap retrieval over [data/faq.md](data/faq.md) (no external vector DB needed for a short FAQ).
+- PostgreSQL and MongoDB updates are not distributed-atomic; MongoDB logging failures are caught and logged after PostgreSQL commits (outbox pattern documented in [docs/integration.md](docs/integration.md)).
+- Process-local rate limits in [app/guardrails.py](app/guardrails.py) are demo safeguards, not a production auth/billing boundary.
+- Reschedule requests (`3`) jump straight to open slots; confirm requests (`1`) collect appliance problem, landmark, and time confirmation.
