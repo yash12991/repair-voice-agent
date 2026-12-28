@@ -178,6 +178,24 @@ def save_run(state):
                         state['reason'] = f'Your appointment has been rescheduled to {format_slot(requested)} tomorrow.'
             elif (
                 state['decision'] == 'human_handoff'
+                and state.get('outcome') == 'confirmed'
+                and not details.get('urgent')
+                and not details.get('do_not_call')
+                and not details.get('cannot_attend')
+                and not state.get('faq_answer')
+                and not all(details.get(k) for k in ('appliance_problem', 'address_landmark', 'preferred_slot'))
+            ):
+                missing = []
+                if not details.get('appliance_problem'):
+                    missing.append('the appliance problem')
+                if not details.get('address_landmark'):
+                    missing.append('a nearby landmark')
+                if not details.get('preferred_slot'):
+                    missing.append('whether your scheduled time works')
+                state['follow_up'] = True
+                state['reason'] = f'Before I confirm, could you share {missing[0]}?'
+            elif (
+                state['decision'] == 'human_handoff'
                 and state.get('outcome') == 'reschedule'
                 and not details.get('preferred_slot')
                 and not details.get('urgent')

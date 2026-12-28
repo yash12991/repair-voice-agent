@@ -557,12 +557,14 @@ async function startLiveCall(){
   }else if(msg.type==='decision'){
    output.textContent=JSON.stringify(msg.data,null,2);
    await loadVisits(visitSelect.value);
-   if(msg.data&&msg.data.follow_up&&msg.data.available_slots&&msg.data.available_slots.length){
+   if(msg.data&&msg.data.follow_up){
     hasDecision=false;
     pendingAutoEnd=false;
     if(autoEndTimer){clearTimeout(autoEndTimer);autoEndTimer=null;}
-    const chips=msg.data.available_slots.map(s=>({label:fmtSlot(s),value:s}));
-    bubble('agent','Available slots tomorrow:',chips);
+    if(msg.data.available_slots&&msg.data.available_slots.length){
+     const chips=msg.data.available_slots.map(s=>({label:fmtSlot(s),value:s}));
+     bubble('agent','Available slots tomorrow:',chips);
+    }
    }else{
     hasDecision=true;
     clearNoAnswer();
