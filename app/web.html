@@ -447,13 +447,20 @@ async function endLiveCall(reason=''){
  if(liveMicNode){try{liveMicNode.disconnect()}catch(_){}liveMicNode=null;}
  if(liveMicStream){liveMicStream.getTracks().forEach(t=>t.stop());liveMicStream=null;}
  if(liveMicCtx){await liveMicCtx.close().catch(()=>{});liveMicCtx=null;}
- if(livePlayCtx){await livePlayCtx.close().catch(()=>{});livePlayCtx=null;}
+ livePlayTime=0;
  callBtn.innerHTML='☎ &nbsp; Start call';callBtn.style.background='#30564b';callBtn.style.color='#fff';
  clearInterval(timerHandle);stage='done';
  statusEl.textContent=reason||'Call ended.';
 }
 async function startLiveCall(){
  speechVersion++;currentAudio.pause();stopWaitingTone();unlockAudio();playConnectBeep();
+ // Create/resume playback AudioContext directly inside the user click gesture (Safari requirement)
+ const PlayCtx=window.AudioContext||window.webkitAudioContext;
+ if(PlayCtx){
+  if(!livePlayCtx||livePlayCtx.state==='closed')livePlayCtx=new PlayCtx({sampleRate:24000});
+  if(livePlayCtx.state==='suspended')livePlayCtx.resume().catch(()=>{});
+  livePlayTime=livePlayCtx.currentTime;
+ }
  chat.replaceChildren();output.textContent='No decision yet.';transcript=[];
  callBtn.textContent='■ End call';callBtn.style.background='#a84646';callBtn.style.color='#fff';
  statusEl.textContent='Connecting live Gemini voice…';
