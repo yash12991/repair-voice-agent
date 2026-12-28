@@ -16,7 +16,7 @@ from google.genai import types
 logger = logging.getLogger(__name__)
 
 GREETING = 'Hello! Press 1 to confirm tomorrow’s visit, 2 to cancel, or 3 to reschedule. You can also type or say your choice.'
-CACHE_DIR = Path(__file__).resolve().parent.parent / '.voice_cache'
+CACHE_DIR = Path('/tmp/.voice_cache') if os.getenv('VERCEL') else (Path(__file__).resolve().parent.parent / '.voice_cache')
 STANDARD_PROMPTS = {
     GREETING,
     'Thank you for confirming. What is the appliance problem?',
@@ -115,8 +115,11 @@ def speech_bytes(text):
         future = pool.submit(_gemini_tts, text)
         data = future.result(timeout=TTS_TIMEOUT_SECONDS * 2)
         if cache:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            cache.write_bytes(data)
+            try:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_bytes(data)
+            except OSError as cache_exc:
+                logger.warning('Skipping speech disk cache write: %s', cache_exc)
         return data
     except (FutureTimeout, Exception) as exc:
         logger.warning('Gemini TTS unavailable (%s); falling back to local speech.', type(exc).__name__)
