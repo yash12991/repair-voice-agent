@@ -569,8 +569,7 @@ async function startLiveCall(){
    const reasonLower=String((msg.data&&msg.data.reason)||'').toLowerCase();
    const shouldAutoEnd=
     (msg.data&&msg.data.outcome==='no_answer')||
-    reasonLower.includes('no further calls')||
-    reasonLower.includes('urgent');
+    reasonLower.includes('no further calls');
    if(msg.data&&msg.data.follow_up){
     hasDecision=false;
     pendingAutoEnd=false;
