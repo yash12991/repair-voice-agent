@@ -47,9 +47,14 @@ function stopWaitingTone(){
 function beginWaitingTone(){
  stopWaitingTone();
  if(!tones.checked)return;
- const tick=()=>{playTone(587.33,0.16,0.034,'sine',0);playTone(783.99,0.22,0.028,'sine',0.14);};
+ // Soft warm low-pass marimba-style hold pulse
+ const tick=()=>{
+  playTone(329.63,0.18,0.032,'triangle',0);
+  playTone(392.00,0.20,0.026,'triangle',0.16);
+  playTone(493.88,0.28,0.022,'triangle',0.32);
+ };
  tick();
- waitingTimer=setInterval(tick,1600);
+ waitingTimer=setInterval(tick,1500);
 }
 function unlockAudio(){
  ensureAudioCtx();
