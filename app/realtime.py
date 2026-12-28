@@ -160,12 +160,15 @@ async def _handle_ws(ws):
         return
 
     if visit.get('status') == 'cancelled':
-        await ws.send(json.dumps({
-            'type': 'decision',
-            'data': {'decision': 'human_handoff', 'reason': 'This booking is already cancelled with no active slot.'},
-        }))
-        await ws.close()
-        return
+        avail = visit.get('available_slot_labels') or []
+        if not avail:
+            await ws.send(json.dumps({
+                'type': 'decision',
+                'data': {'decision': 'human_handoff', 'reason': 'This booking is cancelled and no open slots are available tomorrow.'},
+            }))
+            await ws.close()
+            return
+        # Allow rebooking a cancelled visit instead of dead-ending the live call.
 
     transcript = []
     client = genai.Client(api_key=os.environ['GOOGLE_API_KEY'], http_options={'api_version': 'v1beta'})
@@ -237,6 +240,8 @@ async def _handle_ws(ws):
                         if not sc:
                             continue
                         if sc.interrupted:
+                            in_buf.clear()
+                            out_buf.clear()
                             await ws.send(json.dumps({'type': 'interrupted'}))
                         if sc.input_transcription and sc.input_transcription.text:
                             in_buf.append(sc.input_transcription.text)

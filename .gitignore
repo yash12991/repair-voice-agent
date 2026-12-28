@@ -7,3 +7,4 @@ __pycache__/
 .voice_cache/
 
 logs/
+.DS_Store
