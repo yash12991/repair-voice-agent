@@ -14,6 +14,7 @@ import threading
 from google import genai
 from google.genai import types
 from websockets.asyncio.server import serve
+from websockets.exceptions import ConnectionClosed
 from app.faq import retrieve
 from app.graph import build_graph
 from app.storage import can_call, get_visit, save_run
@@ -192,15 +193,20 @@ async def _handle_ws(ws):
                 turns={'role': 'user', 'parts': [{'text': 'Start the simulated repair visit confirmation call with a brief greeting.'}]},
                 turn_complete=True,
             )
+            greeting_done = asyncio.Event()
 
             async def browser_to_gemini():
                 async for msg in ws:
                     if isinstance(msg, bytes):
-                        if len(msg) > 64_000:
+                        if len(msg) > 64_000 or not greeting_done.is_set():
                             continue
-                        await session.send_realtime_input(
-                            audio=types.Blob(data=msg, mime_type='audio/pcm;rate=16000')
-                        )
+                        try:
+                            await session.send_realtime_input(
+                                audio=types.Blob(data=msg, mime_type='audio/pcm;rate=16000')
+                            )
+                        except ConnectionClosed as exc:
+                            logger.warning('Gemini Live closed while sending audio: %s', exc)
+                            break
                     else:
                         data = json.loads(msg)
                         kind = data.get('type')
@@ -286,6 +292,7 @@ async def _handle_ws(ws):
                                         'rate': 24000,
                                     }))
                         if sc.turn_complete:
+                            greeting_done.set()
                             if in_buf:
                                 line = ''.join(in_buf).strip()
                                 in_buf.clear()
