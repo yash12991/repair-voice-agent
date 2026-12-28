@@ -11,8 +11,8 @@ A Voice AI agent system for a home appliance repair service (10 mock visits tomo
 - **8 test case results:** [docs/test-results.md](docs/test-results.md)
 - **Live deployment:** https://repair-voice-agent.vercel.app
 - **LangSmith traces (`repair-agent`):**
-  - Successful trace (`confirm`): https://aws.smith.langchain.com/public/6dc929a7-2d56-4b13-a014-cfb218cc7461/r/01a2be50-bf22-70ed-9a5d-186a46bb8d01?start_time=2026-12-28T20%3A21%3A32.57879Z
-  - Handoff trace (`human_handoff` / `no_answer`): https://aws.smith.langchain.com/public/871306fc-3d41-4cac-be75-66807640d804/r/01a2be52-fc1b-71c1-a333-3e1ba916f73f?start_time=2026-12-28T20%3A23%3A59.259824Z
+  - Successful trace (`confirm`, Booking 6 — *"AC is not cooling, Near city temple"*): https://aws.smith.langchain.com/public/6dc929a7-2d56-4b13-a014-cfb218cc7461/r/01a2be50-bf22-70ed-9a5d-186a46bb8d01?start_time=2026-12-28T20%3A21%3A32.57879Z
+  - Handoff trace (`human_handoff`, Booking 6 — *"Appliance is burning"*): https://aws.smith.langchain.com/public/b8fbf9b0-400b-4b4a-a6e3-bbc704e9e6fa/r/01a2be4f-c840-7145-acc9-c3847b94a9b6?start_time=2026-12-28T20%3A20%3A29.376663Z
 - **10 Hindi/English fine-tuning JSONL samples:** [data/training_examples.jsonl](data/training_examples.jsonl)
 - **SQL schema & demo queries:** [sql/schema.sql](sql/schema.sql), [sql/seed.sql](sql/seed.sql), [sql/demo_queries.sql](sql/demo_queries.sql)
 - **Mock FAQ / price list (RAG source):** [data/faq.md](data/faq.md)
