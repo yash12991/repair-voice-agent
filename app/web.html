@@ -225,12 +225,18 @@ async function finish(){
   output.textContent=JSON.stringify(x,null,2);
   await loadVisits(visitSelect.value);
   const spoken=(x.faq_answer?x.faq_answer+' ':'')+(x.reason||'Your response has been recorded.');
-  if(x.follow_up && x.available_slots && x.available_slots.length){
-   const chips=x.available_slots.map(s=>({label:fmtSlot(s),value:s}));
-   if(activeVisit&&activeVisit.status!=='cancelled')chips.push({label:'Cancel visit',value:'cancel',kind:'cancel'});
-   stage='followup';
-   statusEl.textContent='Choose one of the available slots or reply below.';
-   await say(spoken,{chips});
+  if(x.follow_up){
+   const chips=(x.available_slots&&x.available_slots.length)
+    ?x.available_slots.map(s=>({label:fmtSlot(s),value:s}))
+    :null;
+   if(chips&&activeVisit&&activeVisit.status!=='cancelled')chips.push({label:'Cancel visit',value:'cancel',kind:'cancel'});
+   const rlow=String(x.reason||'').toLowerCase();
+   if(!chips&&rlow.includes('appliance problem'))stage='problem';
+   else if(!chips&&rlow.includes('landmark'))stage='landmark';
+   else if(!chips&&rlow.includes('time'))stage='time';
+   else stage='followup';
+   statusEl.textContent=chips?'Choose one of the available slots or reply below.':'Please reply below to continue.';
+   await say(spoken,chips?{chips}:{});
   }else{
    stage='done';
    statusEl.textContent='Conversation complete.';
