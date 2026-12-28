@@ -91,7 +91,7 @@ def _system_prompt(visit):
         'Workflow:\n'
         '1. Greet the customer briefly, mention their current slot, and ask if they want to confirm (1), cancel (2), or reschedule (3).\n'
         '2. ALWAYS ask only ONE short question per turn and wait for the customer to answer. NEVER combine problem, landmark, and time in the same message.\n'
-        '3. If the customer chooses CANCEL (2) or says cancel, call `submit_booking_decision` with choice "2" and details_text "Customer explicitly cancelled the visit." IMMEDIATELY without asking for extra details.\n'
+        '3. If the customer chooses CANCEL (2) or says cancel, briefly confirm first ("Are you sure you want to cancel your appointment at <slot>, or would you prefer to keep or reschedule it?"). Only call `submit_booking_decision` with choice "2" once they confirm they really want to cancel; if they change their mind, continue confirming (1) or rescheduling (3).\n'
         '4. If they want to RESCHEDULE (3), do NOT re-ask for the appliance problem or landmark — immediately list the available slots and ask which time they want, then call `submit_booking_decision` with choice "3".\n'
         '5. If they want to CONFIRM (1), ask step by step, one question per turn:\n'
         '   a) First turn: ask only "What is the appliance problem?"\n'
