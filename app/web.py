@@ -128,8 +128,11 @@ class Handler(BaseHTTPRequestHandler):
                 text = str(json.loads(body).get('text', '')).strip()
                 if not text or len(text) > 600:
                     raise ValueError('Invalid speech text')
-                encoded = base64.b64encode(speech_bytes(text)).decode('ascii')
-                result = {'audio': encoded, 'mime_type': 'audio/wav'}
+                try:
+                    encoded = base64.b64encode(speech_bytes(text)).decode('ascii')
+                    result = {'audio': encoded, 'mime_type': 'audio/wav'}
+                except RuntimeError:
+                    result = {'audio': None, 'fallback': 'browser'}
             elif self.path == '/case':
                 index = int(json.loads(body)['index'])
                 if index < 0 or index >= len(CASES):

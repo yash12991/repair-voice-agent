@@ -114,6 +114,12 @@ async function say(text,{chips=null,awaitEnd=false}={}){
   let result=await post('/speak',JSON.stringify({text}),'application/json');
   if(version!==speechVersion)return;
   stopWaitingTone();
+  if(!result.audio){
+   statusEl.textContent='Using browser voice.';
+   await speakBrowserFallback(text);
+   if(version===speechVersion)statusEl.textContent='';
+   return;
+  }
   currentAudio.src='data:'+result.mime_type+';base64,'+result.audio;
   const playPromise=currentAudio.play();
   await playPromise;
