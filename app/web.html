@@ -47,9 +47,9 @@ function stopWaitingTone(){
 function beginWaitingTone(){
  stopWaitingTone();
  if(!tones.checked)return;
- const tick=()=>{playTone(587.33,0.14,0.022,'sine',0);playTone(783.99,0.18,0.018,'sine',0.12);};
+ const tick=()=>{playTone(587.33,0.16,0.034,'sine',0);playTone(783.99,0.22,0.028,'sine',0.14);};
  tick();
- waitingTimer=setInterval(tick,1700);
+ waitingTimer=setInterval(tick,1600);
 }
 function unlockAudio(){
  ensureAudioCtx();
@@ -533,11 +533,13 @@ async function startLiveCall(){
    streamNodes.agent=null;streamNodes.customer=null;
    if(autoEndTimer){clearTimeout(autoEndTimer);autoEndTimer=null;}
   }else if(msg.type==='transcript_delta'){
+   stopWaitingTone();
    if(msg.role==='customer')clearNoAnswer();
    appendStreamBubble(msg.role==='agent'?'agent':'customer',msg.text);
   }else if(msg.type==='transcript_done'){
    finishStreamBubble(msg.role==='agent'?'agent':'customer');
   }else if(msg.type==='turn_complete'){
+   stopWaitingTone();
    finishStreamBubble('agent');finishStreamBubble('customer');
    if(pendingAutoEnd&&liveWS===ws){
     clearNoAnswer();
@@ -563,7 +565,9 @@ async function startLiveCall(){
    }
   }else if(msg.type==='status'){
    statusEl.textContent=msg.text;
+   if(msg.text.startsWith('Running '))beginWaitingTone();
   }else if(msg.type==='decision'){
+   stopWaitingTone();
    output.textContent=JSON.stringify(msg.data,null,2);
    await loadVisits(visitSelect.value);
    const reasonLower=String((msg.data&&msg.data.reason)||'').toLowerCase();
@@ -600,9 +604,9 @@ callBtn.onclick=async()=>{
  await startLiveCall();
 };
 const origSend=send.onclick;
-send.onclick=()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=message.value.trim();if(!t)return;cancelLiveNoAnswer();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}origSend();};
+send.onclick=()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=message.value.trim();if(!t)return;cancelLiveNoAnswer();beginWaitingTone();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}origSend();};
 const origRespond=respond;
-respond=async(text)=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=String(text||'').trim();if(!t)return;cancelLiveNoAnswer();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}return origRespond(text);};
+respond=async(text)=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=String(text||'').trim();if(!t)return;cancelLiveNoAnswer();beginWaitingTone();bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}return origRespond(text);};
 message.addEventListener('input',()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){cancelLiveNoAnswer();cancelLiveAutoEnd();}});
 message.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send.onclick();}};
 
