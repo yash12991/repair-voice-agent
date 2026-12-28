@@ -1,4 +1,5 @@
 """Gemini speech generation with caching, generate_content API, and fallback."""
+import asyncio
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import hashlib
 import io
@@ -88,6 +89,33 @@ def _gemini_tts(text):
             last_exc = exc
     raise last_exc or RuntimeError('All Gemini TTS models failed')
 
+def _gemini_live_tts(text, model=None):
+    """Fallback to Gemini Live native audio (separate quota from REST TTS)."""
+    async def _run():
+        client = genai.Client(api_key=os.environ.get('GOOGLE_API_KEY'), http_options={'api_version': 'v1beta'})
+        config = {
+            'response_modalities': ['AUDIO'],
+            'speech_config': {'voice_config': {'prebuilt_voice_config': {'voice_name': 'Kore'}}},
+            'system_instruction': 'You are a text-to-speech voice. Read the exact text provided by the user verbatim in English. Do not add, remove, or answer any words.',
+        }
+        chunks = []
+        async with client.aio.live.connect(model=model or os.getenv('GEMINI_NATIVE_AUDIO_MODEL', 'gemini-3.1-flash-live-preview'), config=config) as session:
+            await session.send_client_content(turns={'role': 'user', 'parts': [{'text': text}]}, turn_complete=True)
+            async for msg in session.receive():
+                sc = msg.server_content
+                if sc and sc.model_turn:
+                    for part in sc.model_turn.parts:
+                        if part.inline_data and part.inline_data.data:
+                            chunks.append(part.inline_data.data)
+                if sc and sc.turn_complete:
+                    break
+        pcm = b''.join(chunks)
+        if not pcm:
+            raise ValueError('Empty Gemini Live audio output')
+        return _pcm_to_wav(pcm, rate=24000)
+
+    return asyncio.run(asyncio.wait_for(_run(), timeout=TTS_TIMEOUT_SECONDS * 2))
+
 def _local_say_wav(text):
     say = shutil.which('say')
     afconvert = shutil.which('afconvert')
@@ -122,7 +150,18 @@ def speech_bytes(text):
                 logger.warning('Skipping speech disk cache write: %s', cache_exc)
         return data
     except (FutureTimeout, Exception) as exc:
-        logger.warning('Gemini TTS unavailable (%s); falling back to local speech.', type(exc).__name__)
-        return _local_say_wav(text)
+        logger.warning('Gemini REST TTS unavailable (%s); trying Gemini Live audio.', type(exc).__name__)
+        try:
+            data = _gemini_live_tts(text)
+            if cache:
+                try:
+                    cache.parent.mkdir(parents=True, exist_ok=True)
+                    cache.write_bytes(data)
+                except OSError as cache_exc:
+                    logger.warning('Skipping speech disk cache write: %s', cache_exc)
+            return data
+        except Exception as live_exc:
+            logger.warning('Gemini Live TTS unavailable (%s); falling back to local speech.', type(live_exc).__name__)
+            return _local_say_wav(text)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
