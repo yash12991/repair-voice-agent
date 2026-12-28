@@ -1,0 +1,476 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Service Desk · Visit assistant</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ef;color:#25312f;font:15px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}.shell{max-width:1150px;margin:auto;padding:26px 24px}.top{display:flex;justify-content:space-between;border-bottom:1px solid #dcded9;padding-bottom:20px}.brand{font-weight:750;letter-spacing:.08em;font-size:13px}.badge{color:#61716d;font-size:12px}h1{font-size:38px;letter-spacing:-.04em;margin:28px 0 8px}p{color:#6a7975;line-height:1.5}.layout{display:grid;grid-template-columns:1fr 300px;gap:18px;margin-top:22px}.card{background:#fff;border:1px solid #e0e5e1;border-radius:16px;box-shadow:0 8px 24px #263b3210}.chat{padding:20px;min-height:400px;max-height:52vh;overflow:auto}.message{max-width:85%;padding:13px 16px;border-radius:14px;margin-bottom:12px;line-height:1.5;white-space:pre-wrap}.agent{background:#f1f5f2}.customer{background:#dcece4;margin-left:auto}.label{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#72837b;margin-bottom:5px;font-weight:700}.composer{border-top:1px solid #e9efeb;padding:16px;display:flex;gap:8px}input,select{font:inherit;border:1px solid #d9e3dd;border-radius:9px;padding:12px;background:#fafcfb;color:#25312f}#message{flex:1;min-width:0}button{font:600 14px -apple-system,BlinkMacSystemFont,sans-serif;border:0;border-radius:9px;padding:12px 16px;cursor:pointer;background:#30564b;color:white}button.secondary{background:#eff4f1;color:#30564b}button:disabled{opacity:.5;cursor:wait}.side{padding:20px;height:max-content}h2{font-size:16px;margin:0 0 12px}.side p{font-size:13px}.side label{font-size:13px;font-weight:600;display:block;margin:16px 0 7px}.side select{width:100%}.status{padding:0 18px 12px;font-size:12px;color:#758580;min-height:25px}.result{font-size:12px;white-space:pre-wrap;word-break:break-word;color:#50635b;background:#f5f8f6;padding:12px;border-radius:8px}.toggle{display:flex!important;align-items:center;gap:8px;font-weight:400!important}small{color:#788780;line-height:1.5;display:block;margin-top:15px}@media(max-width:760px){.layout{grid-template-columns:1fr}.shell{padding:20px 14px}.composer{flex-wrap:wrap}h1{font-size:30px}}
+
+@media (min-width:761px){body{height:100dvh;overflow:hidden}.shell{height:100dvh;display:flex;flex-direction:column;padding-top:22px;padding-bottom:22px}.shell>h1{font-size:32px;margin:22px 0 3px}.shell>p{margin:3px 0 0}.layout{flex:1;min-height:0;margin-top:18px}.layout>main{display:flex;flex-direction:column;min-height:0}.chat{flex:1;min-height:0;max-height:none}.side{height:100%;overflow:auto}.composer{flex:none}.status{flex:none}}
+.call-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 20px;border-bottom:1px solid #e9efeb}.call-header strong{display:block;font-size:14px}.call-header span{display:block;color:#788780;font-size:12px;margin-top:4px}.call-controls{display:flex;align-items:center;gap:14px}.call-timer{font-variant-numeric:tabular-nums;color:#687a73;font-size:14px;font-weight:650}.call-action{background:#30564b;color:#fff;padding:13px 22px;min-width:145px;box-shadow:0 4px 12px #30564b2b}.call-action:hover{background:#24473d}.mic-button{width:48px;height:48px;padding:0!important;border-radius:50%!important;background:#e4efea!important;color:#315d50!important;display:grid;place-items:center;font-size:20px!important;border:1px solid #cbded3!important}.mic-button.recording{background:#a84646!important;color:#fff!important;box-shadow:0 0 0 6px #a8464620}.composer #send{min-width:72px}.chat{scrollbar-width:thin}.side button.secondary{font-size:12px}.shell>p{font-size:14px}.side{padding:16px}.side h2{margin-bottom:6px}.side p{margin:5px 0;font-size:12px;line-height:1.4}.side label{margin:10px 0 5px}.side select{padding:8px}.side small{margin-top:8px;font-size:11px}.side .result{padding:8px;font-size:11px}.side button.secondary{padding:8px 10px}.side #cases button{padding:5px 7px!important;margin:2px!important}.side #case-status{min-height:14px;padding:0;font-size:11px}
+.slot-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.slot-chip{background:#e4efea;color:#24473d;border:1px solid #b9d4c6;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer}.slot-chip:hover{background:#d0e5db}.slot-chip.cancel{background:#f7ecec;color:#823535;border-color:#e4c4c4}
+</style></head><body><div class="shell"><header class="top"><span class="brand">SERVICE DESK / VISIT ASSISTANT</span></header><h1>Let’s confirm tomorrow’s visit.</h1><p>Talk or type as the customer. The assistant collects details, checks real availability, and suggests follow-up slots.</p><div class="layout"><main class="card"><div class="call-header"><div><strong>Customer conversation</strong><span id="visit-summary">Loading bookings…</span></div><div class="call-controls"><span id="call-timer" class="call-timer" aria-label="Call elapsed time">00:00</span><button id="live-call" class="secondary" style="border:1px solid #b9d4c6;padding:12px 16px">● Live voice</button><button id="restart" class="call-action">☎ &nbsp; Start call</button></div></div><div class="chat" id="chat" aria-live="polite"></div><div class="composer"><input id="message" placeholder="Type your response…" aria-label="Your message"><button class="mic-button" id="mic" aria-label="Record voice response" title="Record voice response">🎙</button><button id="send">Send</button></div><div class="status" id="status" role="status"></div><audio id="reply-audio" preload="auto" hidden></audio></main><aside class="card side"><h2>Booking &amp; checks</h2><p>Live visits loaded from PostgreSQL (including waiting-list assignments).</p><label for="visit">Select a booked visit</label><select id="visit"></select><label class="toggle"><input type="checkbox" id="speak" checked> Speak assistant replies</label><label class="toggle"><input type="checkbox" id="tones" checked> Call beep &amp; waiting tone</label><small>Voice: Gemini TTS with fast local fallback</small><label>Decision details</label><div class="result" id="output">No decision yet.</div><label>Latest response times</label><div class="result" id="latencies">Voice: —<br>Transcription: —<br>Decision: —</div><small>Time from request to response, measured in this browser.</small><div style="border-top:1px solid #e5ebe7;margin-top:22px;padding-top:20px"><h2>Assignment test cases</h2><p>Choose a case to inspect it or run all eight. These checks do not change bookings.</p><div id="cases"></div><div id="case-detail" class="result">Select a case to see its input.</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="secondary" id="run-case">Run selected</button><button class="secondary" id="run-all">Run all</button></div><div class="status" id="case-status"></div></div><small>Audio is sent to Gemini for transcription. This is turn-based, not a telephone call. Use fictional information.</small></aside></div></div><script>
+const chat=document.querySelector('#chat'),message=document.querySelector('#message'),statusEl=document.querySelector('#status'),output=document.querySelector('#output'),mic=document.querySelector('#mic'),send=document.querySelector('#send'),speak=document.querySelector('#speak'),tones=document.querySelector('#tones'),visitSelect=document.querySelector('#visit'),visitSummary=document.querySelector('#visit-summary');
+let stage='idle',choice='',answers=[],transcript=[],visits=[],activeVisit=null,lastProblem='',lastLandmark='';
+let currentAudio=document.querySelector('#reply-audio'),speechVersion=0,audioCtx=null,waitingTimer=null;
+const silentWav='data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+function ensureAudioCtx(){
+ const Ctx=window.AudioContext||window.webkitAudioContext;
+ if(!Ctx)return null;
+ if(!audioCtx||audioCtx.state==='closed')audioCtx=new Ctx();
+ if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+ return audioCtx;
+}
+function playTone(freq,duration,volume=0.05,type='sine',delay=0){
+ const ctx=ensureAudioCtx();if(!ctx)return;
+ const now=ctx.currentTime+delay;
+ const osc=ctx.createOscillator(),gain=ctx.createGain();
+ osc.type=type;osc.frequency.setValueAtTime(freq,now);
+ gain.gain.setValueAtTime(0.0001,now);
+ gain.gain.linearRampToValueAtTime(volume,now+0.015);
+ gain.gain.exponentialRampToValueAtTime(0.0001,now+duration);
+ osc.connect(gain);gain.connect(ctx.destination);
+ osc.start(now);osc.stop(now+duration+0.03);
+}
+function playConnectBeep(){
+ if(!tones.checked)return;
+ // Gentle phone ring/connect beep pair (dual-frequency soft ringback)
+ playTone(440,0.28,0.045,'sine',0);playTone(480,0.28,0.045,'sine',0);
+ playTone(440,0.28,0.045,'sine',0.42);playTone(480,0.28,0.045,'sine',0.42);
+}
+function stopWaitingTone(){
+ if(waitingTimer){clearInterval(waitingTimer);waitingTimer=null;}
+}
+function beginWaitingTone(){
+ stopWaitingTone();
+ if(!tones.checked)return;
+ const tick=()=>{playTone(587.33,0.14,0.022,'sine',0);playTone(783.99,0.18,0.018,'sine',0.12);};
+ tick();
+ waitingTimer=setInterval(tick,1700);
+}
+function unlockAudio(){
+ ensureAudioCtx();
+ if(!speak.checked)return;
+ currentAudio.src=silentWav;currentAudio.play().catch(()=>{});
+}
+function fmtSlot(s){
+ if(!s||!s.includes(':'))return s||'';
+ const [h,m]=s.split(':').map(Number),suf=h<12?'AM':'PM',h12=h%12||12;
+ return h12+':'+String(m).padStart(2,'0')+' '+suf;
+}
+function bubble(role,text,chips=null){
+ const el=document.createElement('div');el.className='message '+role;
+ const label=document.createElement('div');label.className='label';label.textContent=role==='agent'?'Visit assistant':'Customer';
+ el.append(label,document.createTextNode(text));
+ if(chips&&chips.length){
+  const wrap=document.createElement('div');wrap.className='slot-chips';
+  chips.forEach(c=>{
+   const b=document.createElement('button');b.type='button';
+   b.className='slot-chip'+(c.kind==='cancel'?' cancel':'');
+   b.textContent=c.label;
+   b.onclick=()=>respond(c.value);
+   wrap.append(b);
+  });
+  el.append(wrap);
+ }
+ chat.append(el);chat.scrollTop=chat.scrollHeight;
+}
+function speakBrowserFallback(text){
+ return new Promise(resolve=>{
+  if(!('speechSynthesis' in window)){resolve();return;}
+  try{
+   window.speechSynthesis.cancel();
+   const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=1.0;
+   u.onend=resolve;u.onerror=resolve;
+   window.speechSynthesis.speak(u);
+  }catch(_){resolve();}
+ });
+}
+function waitForAudioEnd(audio){
+ return new Promise(resolve=>{
+  const done=()=>{audio.removeEventListener('ended',done);audio.removeEventListener('error',done);audio.removeEventListener('pause',done);resolve();};
+  audio.addEventListener('ended',done,{once:true});
+  audio.addEventListener('error',done,{once:true});
+  audio.addEventListener('pause',done,{once:true});
+ });
+}
+async function say(text,{chips=null,awaitEnd=false}={}){
+ bubble('agent',text,chips);
+ transcript.push({speaker:'agent',text});
+ if(!speak.checked){stopWaitingTone();return}
+ const version=++speechVersion;
+ currentAudio.pause();
+ if('speechSynthesis' in window)window.speechSynthesis.cancel();
+ beginWaitingTone();
+ try{
+  let result=await post('/speak',JSON.stringify({text}),'application/json');
+  if(version!==speechVersion)return;
+  stopWaitingTone();
+  currentAudio.src='data:'+result.mime_type+';base64,'+result.audio;
+  const playPromise=currentAudio.play();
+  await playPromise;
+  statusEl.textContent='';
+  if(awaitEnd && version===speechVersion)await waitForAudioEnd(currentAudio);
+ }catch(e){
+  if(version!==speechVersion||e.name==='AbortError')return;
+  stopWaitingTone();
+  if(e.name==='NotAllowedError'){
+   statusEl.textContent='Audio was blocked. Tap Start call again to enable it.';
+   return;
+  }
+  statusEl.textContent='Using browser voice fallback.';
+  await speakBrowserFallback(text);
+  if(version===speechVersion)statusEl.textContent='';
+ }
+}
+speak.addEventListener('change',()=>{if(!speak.checked){speechVersion++;currentAudio.pause();stopWaitingTone();if('speechSynthesis' in window)window.speechSynthesis.cancel();}});
+tones.addEventListener('change',()=>{if(!tones.checked)stopWaitingTone();});
+
+async function loadVisits(keepId=null){
+ try{
+  const res=await fetch('/visits',{cache:'no-store'});
+  if(!res.ok)return;
+  visits=await res.json();
+  const prev=keepId||visitSelect.value||'4';
+  visitSelect.replaceChildren();
+  visits.forEach(v=>{
+   const opt=document.createElement('option');
+   opt.value=String(v.id);
+   const slotTxt=v.slot_label?' · '+v.slot_label:'';
+   const dncTxt=v.do_not_call?' · DNC':'';
+   opt.textContent=`Booking ${v.id}${slotTxt} (${v.status}${dncTxt})`;
+   visitSelect.append(opt);
+  });
+  const exists=visits.some(v=>String(v.id)===String(prev));
+  if(exists)visitSelect.value=String(prev);
+  else{
+   const firstActive=visits.find(v=>v.status==='booked'&&!v.do_not_call);
+   if(firstActive)visitSelect.value=String(firstActive.id);
+  }
+  updateVisitSummary();
+ }catch(_){visitSummary.textContent='Could not load bookings.';}
+}
+function updateVisitSummary(){
+ activeVisit=visits.find(v=>String(v.id)===String(visitSelect.value))||null;
+ if(!activeVisit){visitSummary.textContent='Select a booking to begin';return;}
+ const parts=[activeVisit.customer_name,activeVisit.status];
+ if(activeVisit.slot_label)parts.push(activeVisit.slot_label);
+ if(activeVisit.do_not_call)parts.push('Do not call');
+ visitSummary.textContent=parts.join(' · ');
+}
+visitSelect.addEventListener('change',updateVisitSummary);
+
+async function fetchAvailability(visitId){
+ try{
+  const r=await fetch('/availability?visit_id='+encodeURIComponent(visitId),{cache:'no-store'});
+  if(!r.ok)return null;
+  return await r.json();
+ }catch(_){return null;}
+}
+async function start(){
+ chat.replaceChildren();output.textContent='No decision yet.';choice='';answers=[];transcript=[];lastProblem='';lastLandmark='';stage='choice';
+ await loadVisits(visitSelect.value);
+ if(activeVisit&&activeVisit.do_not_call){
+  await say('This customer requested no further calls. Please hand off to a human reviewer.');
+  stage='done';statusEl.textContent='Call skipped (Do Not Call).';return;
+ }
+ if(activeVisit&&activeVisit.status==='cancelled'){
+  await say('This booking is already cancelled with no active slot. Please choose an active booking, or ask a reviewer for help.');
+  stage='done';statusEl.textContent='Booking is already cancelled.';return;
+ }
+ const greeting='Hello! Press 1 to confirm tomorrow’s visit, 2 to cancel, or 3 to reschedule. You can also type or say your choice.';
+ await say(greeting);
+}
+const latencyValues={'/speak':null,'/transcribe':null,'/run':null};
+function showLatencies(){const fmt=v=>v===null?'—':v<0.01?'<0.01 s':v.toFixed(2)+' s';document.querySelector('#latencies').textContent='Voice: '+fmt(latencyValues['/speak'])+'\nTranscription: '+fmt(latencyValues['/transcribe'])+'\nDecision: '+fmt(latencyValues['/run'])}
+async function post(path,body,type){
+ const started=performance.now();
+ let r=await fetch(path,{method:'POST',headers:{'Content-Type':type,'X-Call-Session':sessionStorage.getItem('voice_call_session')||''},signal:AbortSignal.timeout(30000),body});
+ let data=await r.json();
+ if(!r.ok)throw Error(data.error||'Request failed');
+ if(path in latencyValues){latencyValues[path]=(performance.now()-started)/1000;showLatencies()}
+ return data;
+}
+async function finish(){
+ stage='working';send.disabled=mic.disabled=true;beginWaitingTone();statusEl.textContent='Checking availability & saving decision…';
+ try{
+  const combined=answers.join(' ');
+  const x=await post('/run',JSON.stringify({visit_id:visitSelect.value,choice,text:combined,transcript}),'application/json');
+  stopWaitingTone();
+  output.textContent=JSON.stringify(x,null,2);
+  await loadVisits(visitSelect.value);
+  const spoken=(x.faq_answer?x.faq_answer+' ':'')+(x.reason||'Your response has been recorded.');
+  if(x.follow_up && x.available_slots && x.available_slots.length){
+   const chips=x.available_slots.map(s=>({label:fmtSlot(s),value:s}));
+   chips.push({label:'Cancel visit',value:'cancel',kind:'cancel'});
+   stage='followup';
+   statusEl.textContent='Choose one of the available slots or reply below.';
+   await say(spoken,{chips});
+  }else{
+   stage='done';
+   statusEl.textContent='Conversation complete.';
+   await say(spoken);
+  }
+ }catch(e){
+  stopWaitingTone();
+  stage='done';statusEl.textContent=e.message;
+  await say('Something went wrong. A person should review this case.');
+ }finally{send.disabled=mic.disabled=false}
+}
+function parseChoice(low){
+ const found=[];
+ if(/(^|[^\p{L}\p{N}])(1|one|एक)(?=$|[^\p{L}\p{N}])|confirm|yes|हाँ|हां/iu.test(low))found.push('1');
+ if(/(^|[^\p{L}\p{N}])(2|two|दो)(?=$|[^\p{L}\p{N}])|cancel|रद्द/iu.test(low))found.push('2');
+ if(/(^|[^\p{L}\p{N}])(3|three|तीन)(?=$|[^\p{L}\p{N}])|reschedul|change|shift|बदल/iu.test(low))found.push('3');
+ return found;
+}
+async function respond(text){
+ text=text.trim();if(!text)return;
+ if(text.length>500){statusEl.textContent='Please keep each reply under 500 characters.';return}
+ if(stage==='done'||stage==='idle'){statusEl.textContent='Start a call before sending a response.';return}
+ bubble('customer',text);transcript.push({speaker:'customer',text});message.value='';
+ if(stage==='working')return;
+ const low=text.toLowerCase();
+ if(/do not call|don.t call|stop calling|कॉल मत|फोन मत/.test(low)){choice='1';answers=[text];await finish();return}
+ if(/burning|smoke|sparks|जलने|धुआं|धुआँ/.test(low)){answers.push(text);await finish();return}
+ if(stage==='choice'){
+  const found=parseChoice(low);
+  if(found.length!==1){await say('Sorry, please choose 1 to confirm, 2 to cancel, or 3 to reschedule.');return}
+  choice=found[0];
+  if(choice==='2'){await say('I’ll record your cancellation.',{awaitEnd:true});await finish();return}
+  if(choice==='3'){
+   stage='time';
+   const avail=await fetchAvailability(visitSelect.value);
+   const slotInfo=activeVisit&&activeVisit.slot_label?'Your current booking is at '+activeVisit.slot_label+'. ':'';
+   if(avail&&avail.available_slot_labels&&avail.available_slot_labels.length){
+    const chips=avail.available_slots.map((s,i)=>({label:avail.available_slot_labels[i],value:s}));
+    await say(slotInfo+'Which available time would you like to move to? Open slots tomorrow are '+avail.available_slot_labels.join(', ')+'.',{chips});
+    return;
+   }
+   await say(slotInfo+'What time would you prefer tomorrow?');
+   return;
+  }
+  stage='problem';
+  const slotInfo=activeVisit&&activeVisit.slot_label?' Your current booking is at '+activeVisit.slot_label+'.':'';
+  await say('Thank you for confirming.'+slotInfo+' What is the appliance problem?');
+  return;
+ }
+ if(stage==='followup'){
+  if(/cancel|रद्द/.test(low)){choice='2';answers=['Customer chose to cancel during follow-up.'];await say('I’ll record your cancellation.',{awaitEnd:true});await finish();return}
+  // Treat follow-up slot pick as a reschedule carrying prior problem & landmark
+  choice='3';
+  const parts=[];
+  if(lastProblem)parts.push('Problem: '+lastProblem+'.');
+  if(lastLandmark)parts.push('Landmark: '+lastLandmark+'.');
+  parts.push('Preferred time: '+text+'.');
+  answers=parts;
+  await finish();
+  return;
+ }
+ if(stage==='problem'){
+  lastProblem=text;answers.push('Problem: '+text+'.');stage='landmark';
+  await say('What landmark is near your address?');
+ }else if(stage==='landmark'){
+  lastLandmark=text;answers.push('Landmark: '+text+'.');stage='time';
+  if(choice==='3'){
+   const avail=await fetchAvailability(visitSelect.value);
+   if(avail&&avail.available_slot_labels&&avail.available_slot_labels.length){
+    const chips=avail.available_slots.map((s,i)=>({label:avail.available_slot_labels[i],value:s}));
+    await say('What time would you prefer tomorrow? Available slots are '+avail.available_slot_labels.join(', ')+'.',{chips});
+    return;
+   }
+  }
+  const slotPrompt=activeVisit&&activeVisit.slot_label&&choice==='1'
+   ?'Your visit is currently at '+activeVisit.slot_label+'. Does that time work, or what time would you prefer tomorrow?'
+   :'What time would you prefer tomorrow?';
+  await say(slotPrompt);
+ }else if(stage==='time'){
+  if(choice==='1' && activeVisit && activeVisit.slot && /^(yes|yeah|yep|ok|okay|sure|fine|works|same|same time|haan|हाँ|हां|ठीक)\b/i.test(low)){
+   answers.push('Preferred time: '+activeVisit.slot+'.');
+  }else{
+   answers.push('Preferred time: '+text+'.');
+  }
+  await finish();
+ }
+}
+send.onclick=()=>respond(message.value);message.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();respond(message.value)}};
+let timerHandle=null,expiresAt=0;
+function updateTimer(){
+ const remaining=Math.max(0,Math.ceil((expiresAt-Date.now())/1000)),elapsed=300-remaining;
+ document.querySelector('#call-timer').textContent=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0');
+ if(!remaining){clearInterval(timerHandle);stage='done';speechVersion++;currentAudio.pause();stopWaitingTone();statusEl.textContent='Call ended after five minutes. Start a new call to continue.';sessionStorage.removeItem('voice_call_session')}
+}
+document.querySelector('#restart').onclick=async()=>{
+ speechVersion++;currentAudio.pause();stopWaitingTone();unlockAudio();playConnectBeep();
+ const button=document.querySelector('#restart');button.disabled=true;statusEl.textContent='Connecting call…';
+ try{
+  const session=await post('/session',JSON.stringify({restart:true}),'application/json');
+  sessionStorage.setItem('voice_call_session',session.token);expiresAt=session.expires*1000;
+  clearInterval(timerHandle);updateTimer();timerHandle=setInterval(updateTimer,1000);
+  statusEl.textContent='';button.textContent='↻ Restart call';
+  await new Promise(r=>setTimeout(r,tones.checked?550:0));
+  await start();
+ }catch(e){stopWaitingTone();statusEl.textContent=e.message}finally{button.disabled=false}
+};
+
+function downsampleTo16k(floatBuf,inRate){
+ if(inRate===16000){
+  const out=new Int16Array(floatBuf.length);
+  for(let i=0;i<floatBuf.length;i++){const v=Math.max(-1,Math.min(1,floatBuf[i]));out[i]=v<0?v*32768:v*32767;}
+  return out;
+ }
+ const ratio=inRate/16000,outLen=Math.floor(floatBuf.length/ratio),out=new Int16Array(outLen);
+ for(let i=0;i<outLen;i++){
+  const start=Math.floor(i*ratio),end=Math.min(floatBuf.length,Math.floor((i+1)*ratio));
+  let sum=0,count=0;
+  for(let j=start;j<end;j++){sum+=floatBuf[j];count++;}
+  const avg=count?sum/count:floatBuf[Math.min(start,floatBuf.length-1)];
+  const v=Math.max(-1,Math.min(1,avg));out[i]=v<0?v*32768:v*32767;
+ }
+ return out;
+}
+
+let stopCapture=null;
+mic.onclick=async()=>{
+ if(stopCapture){stopCapture();return}
+ if(stage==='idle'||stage==='done'){statusEl.textContent='Start a call before recording.';return}
+ speechVersion++;currentAudio.pause();stopWaitingTone();
+ if('speechSynthesis' in window)window.speechSynthesis.cancel();
+ let ctx=null,stream=null,limitTimer=null;send.disabled=true;mic.classList.add('recording');
+ try{
+  statusEl.textContent='Requesting microphone access…';
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});ctx=new AudioContext();
+  let src=ctx.createMediaStreamSource(stream),proc=ctx.createScriptProcessor(4096,1,1),chunks=[];
+  let heard=false,lastVoice=0,started=performance.now();
+  let done=new Promise(resolve=>{stopCapture=resolve});
+  src.connect(proc);proc.connect(ctx.destination);
+  proc.onaudioprocess=e=>{
+   const data=new Float32Array(e.inputBuffer.getChannelData(0));chunks.push(data);
+   let energy=0;for(const sample of data)energy+=sample*sample;
+   const now=performance.now();if(Math.sqrt(energy/data.length)>.012){heard=true;lastVoice=now}
+   if(heard && now-lastVoice>1600 && now-started>1200 && stopCapture)stopCapture();
+  };
+  mic.title='Stop recording';mic.setAttribute('aria-label','Stop recording');statusEl.textContent='Listening… click the microphone to stop.';
+  limitTimer=setTimeout(()=>{if(stopCapture)stopCapture()},8000);await done;
+  clearTimeout(limitTimer);stopCapture=null;mic.disabled=true;proc.disconnect();src.disconnect();stream.getTracks().forEach(t=>t.stop());
+  let all=new Float32Array(chunks.reduce((n,c)=>n+c.length,0)),offset=0;
+  for(const c of chunks){all.set(c,offset);offset+=c.length}
+  const pcm=downsampleTo16k(all,ctx.sampleRate);
+  await ctx.close();ctx=null;
+  beginWaitingTone();statusEl.textContent='Transcribing…';
+  let x=await post('/transcribe',pcm.buffer,'application/octet-stream');
+  stopWaitingTone();
+  if(!x.text){statusEl.textContent='No speech detected. Please try again or type.';return}
+  statusEl.textContent='Transcript received.';await respond(x.text)
+ }catch(e){
+  stopWaitingTone();
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  if(ctx)await ctx.close().catch(()=>{});
+  statusEl.textContent=e&&e.name==='NotAllowedError'?'Microphone permission denied. Allow mic access or type instead.':'Voice input unavailable ('+(e&&e.message||'error')+'). You can type instead.';
+ }finally{
+  if(limitTimer)clearTimeout(limitTimer);stopCapture=null;mic.disabled=send.disabled=false;
+  mic.title='Record voice response';mic.setAttribute('aria-label','Record voice response');mic.classList.remove('recording');
+ }
+};
+
+let cases=[],selectedCase=0;const caseList=document.querySelector('#cases'),caseDetail=document.querySelector('#case-detail'),caseStatus=document.querySelector('#case-status');
+function showCase(index){selectedCase=index;caseDetail.textContent=(index+1)+'. '+cases[index].title+'\n'+cases[index].description;for(const b of caseList.children)b.style.outline=Number(b.dataset.index)===index?'2px solid #466f60':'none'}
+fetch('/cases').then(r=>r.json()).then(data=>{cases=data;cases.forEach((c,i)=>{let b=document.createElement('button');b.className='secondary';b.style.cssText='padding:7px 10px;margin:3px;font-size:12px';b.dataset.index=i;b.textContent=String(i+1);b.setAttribute('aria-label','Case '+(i+1)+': '+c.title);b.onclick=()=>showCase(i);caseList.append(b)});showCase(0)}).catch(()=>{caseDetail.textContent='Could not load test cases.'});
+async function runCase(index){caseStatus.textContent='Running case '+(index+1)+'…';bubble('agent','Test '+(index+1)+': '+cases[index].title);bubble('customer',cases[index].description);let r=await post('/case',JSON.stringify({index}),'application/json');caseList.children[index].textContent=(index+1)+(r.passed?' ✓':' !');bubble('agent',(r.passed?'PASS — ':'REVIEW — ')+r.reason+(r.faq_answer?'\n'+r.faq_answer:''));caseDetail.textContent=(index+1)+'. '+cases[index].title+'\n'+cases[index].description+'\n\n'+(r.passed?'PASS':'REVIEW')+': '+r.reason+(r.faq_answer?'\n'+r.faq_answer:'');return r.passed}
+document.querySelector('#run-case').onclick=async()=>{try{await runCase(selectedCase);caseStatus.textContent='Case finished.'}catch(e){caseStatus.textContent='Case failed to run: '+e.message}};
+document.querySelector('#run-all').onclick=async()=>{let n=0;document.querySelector('#run-all').disabled=true;try{for(let i=0;i<cases.length;i++){showCase(i);if(await runCase(i))n++}caseStatus.textContent=n+' of '+cases.length+' cases passed.'}catch(e){caseStatus.textContent='Testing stopped: '+e.message}finally{document.querySelector('#run-all').disabled=false}};
+
+// Real-time native-audio WebSocket call (gemini-2.5-flash-native-audio-preview-12-2025)
+const liveBtn=document.querySelector('#live-call');
+let liveWS=null,liveMicStream=null,liveMicCtx=null,liveMicNode=null,livePlayCtx=null,livePlayTime=0,liveSources=[];
+function stopLiveAudioQueue(){
+ liveSources.forEach(s=>{try{s.stop()}catch(_){}});
+ liveSources=[];
+ if(livePlayCtx)livePlayTime=livePlayCtx.currentTime;
+}
+function playLivePCM(base64Data,rate=24000){
+ if(!livePlayCtx||livePlayCtx.state==='closed')livePlayCtx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:rate});
+ if(livePlayCtx.state==='suspended')livePlayCtx.resume().catch(()=>{});
+ const bin=atob(base64Data),len=bin.length;
+ const bytes=new Uint8Array(len);
+ for(let i=0;i<len;i++)bytes[i]=bin.charCodeAt(i);
+ const int16=new Int16Array(bytes.buffer);
+ const float32=new Float32Array(int16.length);
+ for(let i=0;i<int16.length;i++)float32[i]=int16[i]/32768;
+ const buf=livePlayCtx.createBuffer(1,float32.length,rate);
+ buf.copyToChannel(float32,0);
+ const src=livePlayCtx.createBufferSource();
+ src.buffer=buf;src.connect(livePlayCtx.destination);
+ const now=livePlayCtx.currentTime;
+ if(livePlayTime<now+0.02)livePlayTime=now+0.04;
+ src.start(livePlayTime);livePlayTime+=buf.duration;
+ liveSources.push(src);
+ src.onended=()=>{liveSources=liveSources.filter(x=>x!==src);};
+}
+async function endLiveCall(reason=''){
+ stopWaitingTone();stopLiveAudioQueue();
+ if(liveWS){try{liveWS.send(JSON.stringify({type:'end'}))}catch(_){}try{liveWS.close()}catch(_){}liveWS=null;}
+ if(liveMicNode){try{liveMicNode.disconnect()}catch(_){}liveMicNode=null;}
+ if(liveMicStream){liveMicStream.getTracks().forEach(t=>t.stop());liveMicStream=null;}
+ if(liveMicCtx){await liveMicCtx.close().catch(()=>{});liveMicCtx=null;}
+ if(livePlayCtx){await livePlayCtx.close().catch(()=>{});livePlayCtx=null;}
+ liveBtn.textContent='● Live voice';liveBtn.style.background='#eff4f1';liveBtn.style.color='#30564b';
+ clearInterval(timerHandle);stage='done';
+ statusEl.textContent=reason||'Live call ended.';
+}
+liveBtn.onclick=async()=>{
+ if(liveWS){await endLiveCall();return;}
+ speechVersion++;currentAudio.pause();stopWaitingTone();unlockAudio();playConnectBeep();
+ chat.replaceChildren();output.textContent='No decision yet.';transcript=[];
+ liveBtn.textContent='■ End live call';liveBtn.style.background='#a84646';liveBtn.style.color='#fff';
+ statusEl.textContent='Connecting live Gemini audio…';
+ beginWaitingTone();
+ const host=location.hostname||'127.0.0.1';
+ const ws=new WebSocket('ws://'+host+':8766');
+ liveWS=ws;
+ ws.onopen=()=>{
+  ws.send(JSON.stringify({type:'start',visit_id:Number(visitSelect.value)}));
+ };
+ ws.onmessage=async event=>{
+  const msg=JSON.parse(event.data);
+  if(msg.type==='ready'){
+   stopWaitingTone();
+   statusEl.textContent='Live call connected ('+msg.model+'). Speak anytime.';
+   expiresAt=Date.now()+300000;clearInterval(timerHandle);updateTimer();timerHandle=setInterval(updateTimer,1000);
+   stage='live';
+   try{
+    liveMicStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    liveMicCtx=new AudioContext({sampleRate:16000});
+    await liveMicCtx.audioWorklet.addModule('/mic-worklet.js');
+    await liveMicCtx.resume();
+    const src=liveMicCtx.createMediaStreamSource(liveMicStream);
+    liveMicNode=new AudioWorkletNode(liveMicCtx,'repair-microphone');
+    liveMicNode.port.onmessage=e=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN)liveWS.send(e.data.pcm);};
+    const silent=liveMicCtx.createGain();silent.gain.value=0;
+    src.connect(liveMicNode);liveMicNode.connect(silent);silent.connect(liveMicCtx.destination);
+   }catch(e){
+    statusEl.textContent='Live mic unavailable ('+(e.message||'denied')+'); you can still type messages below.';
+   }
+  }else if(msg.type==='audio'){
+   stopWaitingTone();
+   playLivePCM(msg.data,msg.rate||24000);
+  }else if(msg.type==='interrupted'){
+   stopLiveAudioQueue();
+  }else if(msg.type==='transcript'){
+   bubble(msg.role==='agent'?'agent':'customer',msg.text);
+  }else if(msg.type==='status'){
+   statusEl.textContent=msg.text;
+  }else if(msg.type==='decision'){
+   output.textContent=JSON.stringify(msg.data,null,2);
+   await loadVisits(visitSelect.value);
+   statusEl.textContent='Decision saved via LangGraph + PostgreSQL + MongoDB.';
+  }else if(msg.type==='error'){
+   await endLiveCall('Live call error: '+msg.message);
+  }
+ };
+ ws.onerror=()=>{endLiveCall('Could not connect to live audio WebSocket (port 8766).');};
+ ws.onclose=()=>{if(liveWS===ws)endLiveCall();};
+};
+const origSend=send.onclick;
+send.onclick=()=>{if(liveWS&&liveWS.readyState===WebSocket.OPEN){const t=message.value.trim();if(!t)return;bubble('customer',t);message.value='';liveWS.send(JSON.stringify({type:'text',text:t}));return;}origSend();};
+message.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send.onclick();}};
+
+loadVisits();
+bubble('agent','Ready when you are. Click Live voice for real-time streaming audio, or Start call for turn-based mode.');
+</script></body></html>
