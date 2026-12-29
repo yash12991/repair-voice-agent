@@ -27,8 +27,8 @@ STANDARD_PROMPTS = {
     'I’ll record your cancellation.',
     'Sorry, please choose 1 to confirm, 2 to cancel, or 3 to reschedule.',
 }
-TTS_TIMEOUT_SECONDS = float(os.getenv('GEMINI_TTS_TIMEOUT', '10'))
-DEFAULT_TTS_MODELS = ('gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts', 'gemini-3.8-flash-lite-tts')
+TTS_TIMEOUT_SECONDS = float(os.getenv('GEMINI_TTS_TIMEOUT', '5'))
+DEFAULT_TTS_MODELS = ('gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts')
 
 def cache_file(text):
     if text == GREETING:
@@ -157,7 +157,7 @@ def speech_bytes(text):
     pool = ThreadPoolExecutor(max_workers=1)
     try:
         future = pool.submit(_gemini_tts, text)
-        data = future.result(timeout=TTS_TIMEOUT_SECONDS * 2)
+        data = future.result(timeout=25)
         if cache:
             try:
                 cache.parent.mkdir(parents=True, exist_ok=True)
